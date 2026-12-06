@@ -254,6 +254,24 @@
     .stat-box .s-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     .stat-box .s-val { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
 
+    /* 2x2 Mobile 1-Tap Tiles */
+    .tap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .tap-tile {
+      display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+      text-align: left; padding: 14px; min-height: 82px; border-radius: 18px; cursor: pointer;
+      background: linear-gradient(145deg, rgba(57, 230, 162, 0.11), rgba(20, 31, 26, 0.95));
+      border: 1px solid rgba(57, 230, 162, 0.26); color: var(--text);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 6px 16px rgba(0,0,0,0.2);
+      transition: transform .14s cubic-bezier(.34,1.56,.64,1), border-color .2s, background .2s;
+    }
+    .tap-tile:hover { border-color: var(--accent); background: linear-gradient(145deg, rgba(57, 230, 162, 0.18), rgba(22, 35, 29, 0.98)); }
+    .tap-tile:active { transform: scale(0.94); }
+    .tap-tile .t-top { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+    .tap-tile .t-ico { font-size: 18px; line-height: 1; }
+    .tap-tile .t-amt { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--accent); letter-spacing: -.02em; }
+    .tap-tile .t-name { font-size: 12.5px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; margin-top: 6px; }
+    .tap-tile .t-cat { font-size: 10px; color: var(--muted); margin-top: 1px; }
+
     /* Expand / Collapse */
     details.collapse-box { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
     details.collapse-box > summary {
@@ -264,6 +282,37 @@
     details.collapse-box > summary::after { content: "▾"; font-size: 12px; transition: transform .2s ease; }
     details.collapse-box[open] > summary::after { transform: rotate(180deg); }
     details.collapse-box[open] > summary { color: var(--accent); margin-bottom: 6px; }
+
+    /* Bottom-Sheet Expense Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4, 8, 6, 0.72); backdrop-filter: blur(8px);
+      display: flex; align-items: flex-end; justify-content: center; z-index: 120;
+      opacity: 0; pointer-events: none; transition: opacity .22s ease;
+    }
+    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+    .modal-sheet {
+      width: min(640px, 100%); background: linear-gradient(160deg, #16221D, #0D1411);
+      border: 1px solid rgba(57, 230, 162, 0.28); border-bottom: 0;
+      border-radius: 28px 28px 0 0; padding: 18px 18px max(24px, env(safe-area-inset-bottom));
+      box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.55);
+      transform: translateY(100%); transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+    }
+    .modal-backdrop.open .modal-sheet { transform: translateY(0); }
+    .amt-hero-input {
+      background: transparent !important; border: 0 !important; box-shadow: none !important;
+      text-align: center; font-size: 40px !important; font-weight: 900; color: var(--accent);
+      font-variant-numeric: tabular-nums; padding: 6px 0 !important; margin: 0 !important;
+    }
+    .cat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+    .cat-pick {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      padding: 11px 6px; border-radius: 16px; cursor: pointer;
+      background: rgba(255,255,255,0.045); border: 1px solid var(--border); color: var(--text);
+      font-size: 11px; font-weight: 700; transition: all .15s ease;
+    }
+    .cat-pick .c-ico { font-size: 20px; line-height: 1; }
+    .cat-pick.selected { background: rgba(57,230,162,0.16); border-color: var(--accent); color: var(--accent); transform: scale(1.03); }
+    .cat-pick:active { transform: scale(0.94); }
 
     /* Toast */
     .toast {
@@ -400,38 +449,9 @@
         </details>
       </div>
 
-      <div class="card">
-        <div class="row" style="margin-bottom:8px;">
-          <span class="label">⚡ 1-Tap Instant Log</span>
-          <button class="btn-ghost" id="syncBtn" onclick="refreshAll(true)">↻ Sync</button>
-        </div>
-        <div id="instantChips" class="chip-row" style="margin-top:0; margin-bottom:8px;"></div>
-        <details class="collapse-box" style="margin-top:6px;">
-          <summary><span>Custom Amount / Note (Auto-Categorized)</span></summary>
-          <div class="chip-row" style="margin-top:4px; margin-bottom:8px;">
-            <button type="button" class="preset-chip" onclick="quickPreset('Coffee / Chai','Small and Habit')">☕ Chai/Coffee</button>
-            <button type="button" class="preset-chip" onclick="quickPreset('Food Delivery','Food & Dining')">🛵 Food</button>
-            <button type="button" class="preset-chip" onclick="quickPreset('Cab / Auto','Transport & Fuel')">🚕 Cab</button>
-            <button type="button" class="preset-chip" onclick="quickPreset('Groceries','Groceries')">🛒 Groceries</button>
-          </div>
-          <div class="row" style="gap:8px;">
-            <input id="qAmt" type="number" inputmode="decimal" placeholder="₹ Amount" style="width:118px; flex-shrink:0; margin-top:0; font-size:15px; font-weight:800;" oninput="updateAffordPreview()" onkeydown="if(event.key==='Enter')submitQuickSpend()" />
-            <input id="qDesc" placeholder="Optional: e.g. Chai, Uber, 250 Zomato" style="flex:1; margin-top:0;" oninput="smartParseInput()" onkeydown="if(event.key==='Enter')submitQuickSpend()" />
-          </div>
-          <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:6px;">
-            <div class="chip-row" style="margin-top:0;">
-              <button type="button" class="chip-btn" onclick="setAmt(20)">₹20</button>
-              <button type="button" class="chip-btn" onclick="setAmt(50)">₹50</button>
-              <button type="button" class="chip-btn" onclick="setAmt(100)">₹100</button>
-              <button type="button" class="chip-btn" onclick="setAmt(250)">₹250</button>
-              <button type="button" class="chip-btn" onclick="setAmt(500)">₹500</button>
-            </div>
-            <button type="button" id="autoCatPill" class="pill" style="cursor:pointer; font-size:10.5px; padding:4px 10px;" onclick="document.getElementById('qCat').classList.toggle('hidden')" title="Tap to override auto-category">🧠 Auto: Smart</button>
-          </div>
-          <select id="qCat" class="hidden" style="margin-top:8px;" onchange="document.getElementById('autoCatPill').textContent = '🏷️ ' + (this.value || 'Auto')"></select>
-          <div id="affordPreview" class="sub" style="margin-top:8px; display:none;"></div>
-          <button class="btn" id="qLogBtn" style="width:100%; margin-top:10px;" onclick="submitQuickSpend()">⚡ Log Spend</button>
-        </details>
+      <div class="row" style="gap:10px; margin-bottom:14px;">
+        <button class="btn" style="flex:1; padding:16px; font-size:15px; border-radius:18px; box-shadow:0 8px 24px rgba(57,230,162,0.22);" onclick="openExpModal()">＋ Add Expense</button>
+        <button class="btn-ghost" id="syncBtn" style="padding:16px 14px; border-radius:18px;" onclick="refreshAll(true)" title="Sync with Sheet">↻</button>
       </div>
 
       <div class="card" id="recurringCard">
@@ -649,6 +669,36 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="expModal" onclick="if(event.target===this)closeExpModal()">
+    <div class="modal-sheet">
+      <div class="row" style="margin-bottom:6px;">
+        <span class="label">1. Enter Amount</span>
+        <button class="btn-ghost" style="padding:4px 10px; border-radius:999px;" onclick="closeExpModal()">✕</button>
+      </div>
+      <input id="qAmt" class="amt-hero-input" type="number" inputmode="decimal" placeholder="₹0" oninput="updateAffordPreview()" onkeydown="if(event.key==='Enter')submitQuickSpend()" />
+      <div class="chip-row" style="justify-content:center; margin-top:2px; margin-bottom:12px;">
+        <button type="button" class="chip-btn" onclick="setAmt(20)">₹20</button>
+        <button type="button" class="chip-btn" onclick="setAmt(50)">₹50</button>
+        <button type="button" class="chip-btn" onclick="setAmt(100)">₹100</button>
+        <button type="button" class="chip-btn" onclick="setAmt(250)">₹250</button>
+        <button type="button" class="chip-btn" onclick="setAmt(500)">₹500</button>
+      </div>
+      <div class="label">2. Tap Category</div>
+      <div class="cat-grid" id="catPickGrid">
+        <button type="button" class="cat-pick" data-cat="Small and Habit" onclick="pickCat(this)"><span class="c-ico">☕</span>Habit</button>
+        <button type="button" class="cat-pick" data-cat="Food & Dining" onclick="pickCat(this)"><span class="c-ico">🍽️</span>Food</button>
+        <button type="button" class="cat-pick" data-cat="Groceries" onclick="pickCat(this)"><span class="c-ico">🛒</span>Groceries</button>
+        <button type="button" class="cat-pick" data-cat="Transport & Fuel" onclick="pickCat(this)"><span class="c-ico">🚕</span>Travel</button>
+        <button type="button" class="cat-pick" data-cat="Shopping" onclick="pickCat(this)"><span class="c-ico">🛍️</span>Shop</button>
+        <button type="button" class="cat-pick" data-cat="Health & Medical" onclick="pickCat(this)"><span class="c-ico">💊</span>Health</button>
+        <button type="button" class="cat-pick" data-cat="Utilities & Bills" onclick="pickCat(this)"><span class="c-ico">💡</span>Bills</button>
+        <button type="button" class="cat-pick" data-cat="Other" onclick="pickCat(this)"><span class="c-ico">📦</span>Other</button>
+      </div>
+      <div id="affordPreview" class="sub" style="text-align:center; margin-bottom:10px; display:none;"></div>
+      <button class="btn" id="qLogBtn" style="width:100%; padding:14px; font-size:15px; border-radius:16px;" onclick="submitQuickSpend()">⚡ Log Expense</button>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <div class="nav">
@@ -828,32 +878,6 @@
       requestAnimationFrame(frame);
     }
 
-    function renderInstantChips(d) {
-      const box = document.getElementById('instantChips');
-      if (!box) return;
-      const skipCats = new Set(['Rent & Housing', 'EMI & Debt', 'Investments & SIP', 'Income']);
-      const freq = {};
-      (d.recentTx || []).forEach((t) => {
-        if (t.type !== 'debit' || skipCats.has(t.category) || t.amount <= 0 || t.amount > 2500) return;
-        const k = String(t.merchantKey || '').trim();
-        if (!k || k === 'unknown') return;
-        if (!freq[k]) freq[k] = { desc: k.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), amt: t.amount, cat: t.category, n: 0 };
-        freq[k].n++;
-      });
-      let chips = Object.values(freq).sort((a, b) => b.n - a.n).slice(0, 4);
-      if (chips.length < 3) {
-        chips = [
-          { desc: 'Chai', amt: 20, cat: 'Small and Habit' },
-          { desc: 'Coffee', amt: 150, cat: 'Small and Habit' },
-          { desc: 'Cab', amt: 250, cat: 'Transport & Fuel' },
-          { desc: 'Food', amt: 400, cat: 'Food & Dining' },
-        ];
-      }
-      box.innerHTML = chips.map((c) =>
-        `<button type="button" class="chip-btn" data-desc="${String(c.desc).replace(/"/g, '&quot;')}" data-amt="${Math.round(c.amt)}" data-cat="${String(c.cat).replace(/"/g, '&quot;')}" onclick="oneTapSpend(this.dataset.desc, Number(this.dataset.amt), this.dataset.cat)">⚡ ${inr(c.amt)} ${c.desc}</button>`
-      ).join('');
-    }
-
     let PENDING_OPS = 0;
     function optimisticSpend(desc, amt, cat) {
       if (!STATE) return;
@@ -879,23 +903,25 @@
       render(d);
     }
 
-    function oneTapSpend(desc, amt, cat) {
-      optimisticSpend(desc, amt, cat);
-      showToast('Logged ' + inr(amt) + ' ' + desc + ' ⚡');
-      PENDING_OPS++;
-      google.script.run
-        .withSuccessHandler((res) => { PENDING_OPS = Math.max(0, PENDING_OPS - 1); if (PENDING_OPS === 0) applyRes(res); })
-        .withFailureHandler((err) => { PENDING_OPS = Math.max(0, PENDING_OPS - 1); onRpcErr(err); refreshAll(false); })
-        .addManualTransaction('', desc, amt, cat);
+    let PICKED_CAT = '';
+    function openExpModal() {
+      PICKED_CAT = '';
+      document.getElementById('qAmt').value = '';
+      document.querySelectorAll('#catPickGrid .cat-pick').forEach((b) => b.classList.remove('selected'));
+      document.getElementById('affordPreview').style.display = 'none';
+      document.getElementById('qLogBtn').textContent = '⚡ Log Expense';
+      document.getElementById('expModal').classList.add('open');
+      setTimeout(() => document.getElementById('qAmt').focus(), 180);
     }
-
-    function quickPreset(desc, cat) {
-      document.getElementById('qDesc').value = desc;
-      const sel = document.getElementById('qCat');
-      if (sel) sel.value = cat;
-      const pill = document.getElementById('autoCatPill');
-      if (pill) pill.textContent = '🧠 Auto: ' + cat;
-      document.getElementById('qAmt').focus();
+    function closeExpModal() {
+      document.getElementById('expModal').classList.remove('open');
+    }
+    function pickCat(btn) {
+      document.querySelectorAll('#catPickGrid .cat-pick').forEach((b) => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      PICKED_CAT = btn.dataset.cat;
+      const amt = parseFloat(document.getElementById('qAmt').value || '0');
+      if (amt > 0) submitQuickSpend();
     }
 
     function setAmt(val) {
@@ -903,50 +929,11 @@
       updateAffordPreview();
     }
 
-    function smartParseInput() {
-      const descEl = document.getElementById('qDesc');
-      const amtEl = document.getElementById('qAmt');
-      const txt = descEl.value.trim();
-      const numMatch = txt.match(/(?:^|\s)(\d+(?:\.\d{1,2})?)(?:\s|$)/);
-      if (numMatch && !amtEl.value) {
-        amtEl.value = numMatch[1];
-      }
-      updateAffordPreview();
-    }
-
-    function guessCategoryClient(desc, amt) {
-      const t = String(desc || '').toLowerCase();
-      if (STATE && STATE.recentTx && t) {
-        const hit = STATE.recentTx.find((tx) => tx.merchantKey && t.includes(String(tx.merchantKey).toLowerCase()));
-        if (hit && hit.category) return hit.category;
-      }
-      if (/chai|tea|coffee|paan|cigarette|snack|biscuit|sutta/.test(t)) return 'Small and Habit';
-      if (/swiggy|zomato|food|dinner|lunch|breakfast|cafe|restaurant|biryani|pizza|burger/.test(t)) return 'Food & Dining';
-      if (/uber|ola|rapido|auto|cab|metro|petrol|fuel|diesel|parking|toll/.test(t)) return 'Transport & Fuel';
-      if (/zepto|blinkit|instamart|bigbasket|dmart|milk|veg|fruit|grocer|kirana/.test(t)) return 'Groceries';
-      if (/amazon|flipkart|myntra|ajio|nykaa|shop|mall|clothes/.test(t)) return 'Shopping';
-      if (/pharma|med|apollo|1mg|doctor|hospital|clinic/.test(t)) return 'Health & Medical';
-      if (/airtel|jio|wifi|broadband|bill|electric|gas|recharge/.test(t)) return 'Utilities & Bills';
-      if (/netflix|spotify|prime|youtube|apple|sub/.test(t)) return 'Subscriptions';
-      if (amt > 0 && amt <= 80 && !t) return 'Small and Habit';
-      return 'Other';
-    }
-
-    function bumpAmt(delta) {
-      const el = document.getElementById('qAmt');
-      el.value = (parseFloat(el.value || '0') || 0) + delta;
-      updateAffordPreview();
-    }
-
     function updateAffordPreview() {
       const box = document.getElementById('affordPreview');
       const amt = parseFloat(document.getElementById('qAmt').value || '0');
-      const desc = document.getElementById('qDesc') ? document.getElementById('qDesc').value.trim() : '';
-      const sel = document.getElementById('qCat');
-      const pill = document.getElementById('autoCatPill');
-      if (pill && (!sel || !sel.value)) {
-        pill.textContent = '🧠 Auto: ' + guessCategoryClient(desc, amt);
-      }
+      const btn = document.getElementById('qLogBtn');
+      if (btn) btn.textContent = amt > 0 ? `⚡ Log ${inr(amt)}` : '⚡ Log Expense';
       if (!box || !STATE) return;
       if (!amt || amt <= 0) { box.style.display = 'none'; return; }
       const rem = Number(STATE.remainingBudget || 0) - amt;
@@ -960,7 +947,7 @@
         box.textContent = `🟡 After this: ${inr(nextSafe)}/day safe today`;
       } else {
         box.style.color = 'var(--green)';
-        box.textContent = `✨ After this: ${inr(nextSafe)}/day safe today — still comfortable`;
+        box.textContent = `✨ After this: ${inr(nextSafe)}/day safe today`;
       }
     }
 
@@ -1417,12 +1404,6 @@
           </div>`;
         }).join('');
 
-      const qCat = document.getElementById('qCat');
-      if (qCat.options.length === 0) {
-        qCat.innerHTML = '<option value="">Auto-categorize</option>' +
-          d.categories.map((c) => `<option value="${c}">${c}</option>`).join('');
-      }
-
       // Recurring (hide card completely when 0 pending)
       const pending = d.recurring.filter((r) => r.status === 'Auto');
       document.getElementById('recurringCard').classList.toggle('hidden', pending.length === 0);
@@ -1483,7 +1464,6 @@
       }
 
       // Recent Tx (searchable + delete button on manual rows)
-      renderInstantChips(d);
       renderTxList();
       updateAffordPreview();
 
@@ -1654,25 +1634,12 @@
       google.script.run.withSuccessHandler((res) => applyRes(res, 'Cash event scheduled')).withFailureHandler(onRpcErr).addCashEvent(type, name, amt, dt);
     }
     function submitQuickSpend() {
-      let rawDesc = document.getElementById('qDesc').value.trim();
-      let amt = parseFloat(document.getElementById('qAmt').value);
-      if ((!amt || amt <= 0) && rawDesc) {
-        const m = rawDesc.match(/(?:^|\s)(\d+(?:\.\d{1,2})?)(?:\s|$)/);
-        if (m) {
-          amt = parseFloat(m[1]);
-          rawDesc = rawDesc.replace(m[0], ' ').trim();
-        }
-      }
-      if (!amt || amt <= 0) { showToast('Tap an amount or enter ₹'); return; }
-      const desc = rawDesc || 'Quick Spend';
-      const cat = document.getElementById('qCat').value || guessCategoryClient(desc, amt);
+      const amt = parseFloat(document.getElementById('qAmt').value);
+      if (!amt || amt <= 0) { showToast('Enter an amount first'); return; }
+      const cat = PICKED_CAT || (amt <= 80 ? 'Small and Habit' : 'Other');
+      const desc = cat;
+      closeExpModal();
       optimisticSpend(desc, amt, cat);
-      document.getElementById('qDesc').value = '';
-      document.getElementById('qAmt').value = '';
-      document.getElementById('qCat').value = '';
-      document.getElementById('qCat').classList.add('hidden');
-      document.getElementById('autoCatPill').textContent = '🧠 Auto: Smart';
-      document.getElementById('affordPreview').style.display = 'none';
       showToast(`Logged ${inr(amt)} (${cat}) ⚡`);
       PENDING_OPS++;
       google.script.run
