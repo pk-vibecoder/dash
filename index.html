@@ -290,7 +290,11 @@
       <div class="label" style="margin-bottom:6px;">🔗 Connect Your Google Sheet</div>
       <div class="sub" style="margin-bottom:8px;">Paste your Google Apps Script <b>Web App /exec URL</b> once (saved on this device).</div>
       <input id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
-      <button class="btn" style="width:100%; margin-top:10px;" onclick="saveApiUrl()">Save &amp; Connect</button>
+      <div class="sub" id="apiErrMsg" style="color:var(--red); margin-top:6px; display:none;"></div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn" style="flex:1;" onclick="saveApiUrl()">Save &amp; Connect</button>
+        <a id="apiTestLink" href="#" target="_blank" class="btn-ghost" style="text-decoration:none; display:none;">Test URL ↗</a>
+      </div>
     </div>
 
     <div id="skeleton">
@@ -690,16 +694,46 @@
               return;
             }
             const req = prop === 'getDashboardData'
-              ? fetch(url + (url.includes('?') ? '&' : '?') + 'api=1')
+              ? fetch(url + (url.includes('?') ? '&' : '?') + 'api=1', { method: 'GET', redirect: 'follow', credentials: 'omit' })
               : fetch(url, {
                   method: 'POST',
+                  redirect: 'follow',
+                  credentials: 'omit',
                   headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                   body: JSON.stringify({ fn: prop, args }),
                 });
             req
-              .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-              .then((data) => { if (okCb) okCb(data); })
-              .catch((err) => { if (errCb) errCb(err); });
+              .then(async (r) => {
+                const txt = await r.text();
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                let data;
+                try { data = JSON.parse(txt); }
+                catch (_) { throw new Error('Deploy "New version" with Access: Anyone (got HTML instead of JSON)'); }
+                if (data && data.error) throw new Error(data.error);
+                return data;
+              })
+              .then((data) => {
+                const errBox = document.getElementById('apiErrMsg');
+                if (errBox) errBox.style.display = 'none';
+                if (okCb) okCb(data);
+              })
+              .catch((err) => {
+                const errBox = document.getElementById('apiErrMsg');
+                const testA = document.getElementById('apiTestLink');
+                if (errBox) {
+                  errBox.style.display = 'block';
+                  errBox.textContent = 'Connection error: ' + (err && err.message ? err.message : err) + ' — Make sure Code.gs is deployed as "New version" with Who has access = "Anyone".';
+                }
+                if (testA && url) {
+                  testA.href = url + (url.includes('?') ? '&' : '?') + 'api=1';
+                  testA.style.display = 'inline-block';
+                }
+                if (!STATE) {
+                  document.getElementById('skeleton').classList.add('hidden');
+                  toggleApiSetup(true);
+                }
+                if (errCb) errCb(err);
+              });
           };
         }
       });
