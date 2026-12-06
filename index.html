@@ -2583,11 +2583,15 @@
       document.getElementById('obLoanBal').value = loan ? loan.outstanding : '';
 
       renderObStep();
-      document.getElementById('onboardModal').classList.remove('hidden');
+      const obM = document.getElementById('onboardModal');
+      obM.classList.remove('hidden');
+      obM.classList.add('open');
     }
 
     function closeOnboarding() {
-      document.getElementById('onboardModal').classList.add('hidden');
+      const obM = document.getElementById('onboardModal');
+      obM.classList.remove('open');
+      obM.classList.add('hidden');
       const acct = loadAcct();
       if (acct && !acct.onboarded) {
         acct.onboarded = true;
@@ -2674,7 +2678,9 @@
       const d = saveOnboardingToDb();
       const acct = loadAcct();
       if (acct) { acct.onboarded = true; saveAcct(acct); }
-      document.getElementById('onboardModal').classList.add('hidden');
+      const obM = document.getElementById('onboardModal');
+      obM.classList.remove('open');
+      obM.classList.add('hidden');
       render(d);
       showToast('Your DASH is ready! 🚀');
     }
