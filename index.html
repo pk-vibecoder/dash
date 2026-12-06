@@ -889,6 +889,8 @@
       (db.portfolio || []).forEach((a) => lines.push(['ASSET', a.name, a.type, a.liquidity, a.value, a.invested].map(csvEsc).join(',')));
       (db.liabilities || []).forEach((l) => lines.push(['LOAN', l.name, l.outstanding, l.emi, l.ratePct, ''].map(csvEsc).join(',')));
       (db.goals || []).forEach((g) => lines.push(['GOAL', g.name, g.target, g.saved, g.monthly, g.targetDate || ''].map(csvEsc).join(',')));
+      (db.cashEvents || []).forEach((e) => lines.push(['EVENT', e.type, e.name, e.amount, e.date || '', ''].map(csvEsc).join(',')));
+      (db.recurring || []).forEach((r) => lines.push(['RECURRING', r.signature, r.merchantKey, r.kind, r.amount, r.status].map(csvEsc).join(',')));
       Object.entries(db.settings || {}).forEach(([k, v]) => lines.push(['SETTING', k, v, '', '', ''].map(csvEsc).join(',')));
       const fname = 'DASH-My-Money-' + new Date().toISOString().slice(0, 10) + '.csv';
       const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
@@ -924,15 +926,19 @@
               else if (sec === 'ASSET') db.portfolio.push({ id: 'a_' + Date.now() + '_' + idx, name: cols[1], type: cols[2], liquidity: cols[3] || 'semi_liquid', value: Number(cols[4] || 0), invested: Number(cols[5] || cols[4] || 0), notes: '' });
               else if (sec === 'LOAN') db.liabilities.push({ id: 'l_' + Date.now() + '_' + idx, name: cols[1], type: 'Loan', outstanding: Number(cols[2] || 0), emi: Number(cols[3] || 0), ratePct: Number(cols[4] || 9), dueDay: '5', sanctioned: 0, undisbursed: 0, fullEmi: Number(cols[3] || 0), notes: '' });
               else if (sec === 'GOAL') db.goals.push({ id: 'g_' + Date.now() + '_' + idx, name: cols[1], target: Number(cols[2] || 0), saved: Number(cols[3] || 0), monthly: Number(cols[4] || 0), targetDate: cols[5] || '', monthsLeft: 12 });
+              else if (sec === 'EVENT') db.cashEvents.push({ id: 'ev_' + Date.now() + '_' + idx, type: cols[1] || 'INFLOW', name: cols[2], amount: Number(cols[3] || 0), date: cols[4] || '' });
+              else if (sec === 'RECURRING') db.recurring.push({ signature: cols[1], merchantKey: cols[2], kind: cols[3], label: cols[3], amount: Number(cols[4] || 0), dueDay: 1, monthsSeen: 2, status: cols[5] || 'Confirmed', sample: cols[2] });
               else if (sec === 'SETTING' && cols[1]) db.settings[cols[1]] = Number(cols[2] || 0);
             });
             saveLocalDb(db);
           }
           localStorage.setItem('DASH_MODE', 'local');
+          STATE = null;
           toggleApiSetup(false);
           showToast('Excel / CSV restored! ✨');
           refreshAll(false);
         } catch (_) { showToast('Could not read backup file'); }
+        input.value = '';
       };
       r.readAsText(f);
     }
