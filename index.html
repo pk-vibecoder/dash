@@ -366,10 +366,10 @@
 
     <div class="card hidden" id="apiSetupCard" style="border-color:rgba(57,230,162,0.4);">
       <div class="row" style="margin-bottom:6px;">
-        <span class="label">🔒 100% Private On-Device or Sheet Sync</span>
-        <span class="pill" id="modeBadge" style="padding:2px 8px; font-size:10px;">On-Device</span>
+        <span class="label">🔒 100% Private On-Device</span>
+        <span class="pill" id="modeBadge" style="padding:2px 8px; font-size:10px;">Stored Locally</span>
       </div>
-      <div class="sub" style="margin-bottom:10px;">Your financial data stays <b>only on this phone</b> unless you choose to connect a Google Sheet.</div>
+      <div class="sub" style="margin-bottom:10px;">All your numbers stay <b>100% on your phone</b>. Nothing is ever sent to any server.</div>
       <div class="row" style="gap:8px; flex-wrap:wrap;">
         <button class="btn" style="flex:1;" onclick="startLocalMode(true)">✨ Load Sample Data</button>
         <button class="btn-ghost" style="flex:1;" onclick="startLocalMode(false)">🆕 Start Fresh</button>
@@ -379,16 +379,6 @@
         <button class="btn-ghost" style="flex:1; font-size:11px;" onclick="document.getElementById('backupFile').click()">⬆️ Restore Backup</button>
         <input id="backupFile" type="file" accept="application/json" class="hidden" onchange="importLocalBackup(this)" />
       </div>
-      <details class="collapse-box" style="margin-top:10px;">
-        <summary><span>☁️ Connect Google Sheet (Optional)</span></summary>
-        <input id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec" style="margin-top:4px;" />
-        <input id="apiPinInput" type="password" placeholder="Secret PIN (optional)" style="margin-top:6px;" />
-        <div class="sub" id="apiErrMsg" style="color:var(--red); margin-top:6px; display:none;"></div>
-        <div class="row" style="margin-top:10px;">
-          <button class="btn" style="flex:1;" onclick="saveApiUrl()">Connect Sheet</button>
-          <a id="apiTestLink" href="#" target="_blank" class="btn-ghost" style="text-decoration:none; display:none;">Test URL ↗</a>
-        </div>
-      </details>
     </div>
 
     <div id="skeleton">
@@ -799,8 +789,10 @@
       const show = forceOpen !== undefined ? forceOpen : card.classList.contains('hidden');
       card.classList.toggle('hidden', !show);
       if (show) {
-        document.getElementById('apiUrlInput').value = getApiUrl();
-        document.getElementById('apiPinInput').value = getApiPin();
+        const uEl = document.getElementById('apiUrlInput');
+        const pEl = document.getElementById('apiPinInput');
+        if (uEl) uEl.value = getApiUrl();
+        if (pEl) pEl.value = getApiPin();
       }
     }
     function getMode() {
