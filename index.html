@@ -45,6 +45,21 @@
       min-height: 100vh;
       transition: background 0.6s ease;
     }
+    body.mood-cheer { --mood-glow: rgba(57, 230, 162, 0.24); --mood-border: rgba(57, 230, 162, 0.42); --accent: #39E6A2; }
+    body.mood-caution { --mood-glow: rgba(246, 200, 95, 0.24); --mood-border: rgba(246, 200, 95, 0.45); --accent: #F6C85F; }
+    body.mood-worry { --mood-glow: rgba(255, 92, 119, 0.28); --mood-border: rgba(255, 92, 119, 0.50); --accent: #FF5C77; }
+    .emoji-stage { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+    .emoji-pop {
+      position: absolute; font-size: 22px; opacity: 0;
+      animation: emojiFloat 2.1s cubic-bezier(.22,1,.36,1) forwards;
+    }
+    @keyframes emojiFloat {
+      0% { transform: translateY(18px) scale(0.4) rotate(-12deg); opacity: 0; }
+      22% { opacity: 1; transform: translateY(-6px) scale(1.18) rotate(8deg); }
+      100% { transform: translateY(-68px) scale(0.85) rotate(-8deg); opacity: 0; }
+    }
+    .mood-chip-ico { display: inline-block; animation: icoBounce 1.8s ease-in-out infinite; }
+    @keyframes icoBounce { 0%,100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.22) rotate(8deg); } }
     .wrap { max-width: 680px; margin: 0 auto; padding: 18px 16px 28px; }
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
     .brand-lockup { display:flex; align-items:center; gap:11px; min-width:0; }
@@ -336,15 +351,30 @@
     </div>
 
     <div class="card hidden" id="apiSetupCard" style="border-color:rgba(57,230,162,0.4);">
-      <div class="label" style="margin-bottom:6px;">🔗 Connect Your Google Sheet</div>
-      <div class="sub" style="margin-bottom:8px;">Paste your Google Apps Script <b>Web App /exec URL</b> once (saved on this device).</div>
-      <input id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
-      <input id="apiPinInput" type="password" placeholder="Secret PIN (optional — set in Sheet menu DASH → 7)" style="margin-top:6px;" />
-      <div class="sub" id="apiErrMsg" style="color:var(--red); margin-top:6px; display:none;"></div>
-      <div class="row" style="margin-top:10px;">
-        <button class="btn" style="flex:1;" onclick="saveApiUrl()">Save &amp; Connect</button>
-        <a id="apiTestLink" href="#" target="_blank" class="btn-ghost" style="text-decoration:none; display:none;">Test URL ↗</a>
+      <div class="row" style="margin-bottom:6px;">
+        <span class="label">🔒 100% Private On-Device or Sheet Sync</span>
+        <span class="pill" id="modeBadge" style="padding:2px 8px; font-size:10px;">On-Device</span>
       </div>
+      <div class="sub" style="margin-bottom:10px;">Your financial data stays <b>only on this phone</b> unless you choose to connect a Google Sheet.</div>
+      <div class="row" style="gap:8px; flex-wrap:wrap;">
+        <button class="btn" style="flex:1;" onclick="startLocalMode(true)">✨ Load Sample Data</button>
+        <button class="btn-ghost" style="flex:1;" onclick="startLocalMode(false)">🆕 Start Fresh</button>
+      </div>
+      <div class="row" style="gap:8px; margin-top:8px;">
+        <button class="btn-ghost" style="flex:1; font-size:11px;" onclick="exportLocalBackup()">⬇️ Export Backup</button>
+        <button class="btn-ghost" style="flex:1; font-size:11px;" onclick="document.getElementById('backupFile').click()">⬆️ Restore Backup</button>
+        <input id="backupFile" type="file" accept="application/json" class="hidden" onchange="importLocalBackup(this)" />
+      </div>
+      <details class="collapse-box" style="margin-top:10px;">
+        <summary><span>☁️ Connect Google Sheet (Optional)</span></summary>
+        <input id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec" style="margin-top:4px;" />
+        <input id="apiPinInput" type="password" placeholder="Secret PIN (optional)" style="margin-top:6px;" />
+        <div class="sub" id="apiErrMsg" style="color:var(--red); margin-top:6px; display:none;"></div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn" style="flex:1;" onclick="saveApiUrl()">Connect Sheet</button>
+          <a id="apiTestLink" href="#" target="_blank" class="btn-ghost" style="text-decoration:none; display:none;">Test URL ↗</a>
+        </div>
+      </details>
     </div>
 
     <div id="skeleton">
@@ -398,6 +428,13 @@
         <details class="collapse-box" style="position:relative; z-index:1;">
           <summary><span>Math &amp; CC Reserve</span></summary>
           <div class="sub" id="formulaLine" style="margin-bottom:8px;"></div>
+          <div class="row" style="margin-bottom:8px;">
+            <span class="sub">Monthly Income / Salary</span>
+            <div class="row" style="gap:6px;">
+              <input id="incomeOverrideInput" type="number" placeholder="₹" style="width:96px; margin-top:0; padding:5px 8px; font-size:12px;" />
+              <button class="btn-ghost" onclick="saveIncomeOverride()">Set</button>
+            </div>
+          </div>
           <div class="row">
             <span class="sub">Unbilled Credit Card Spend</span>
             <div class="row" style="gap:6px;">
@@ -644,8 +681,9 @@
               <option value="ULIP">ULIP / Insurance</option>
               <option value="Property">Property / Real Estate</option>
             </select>
-            <input id="aName" placeholder="e.g. HDFC Savings / EPF / ESOP" style="flex:1; margin-top:0;" />
-            <input id="aVal" type="number" placeholder="Value ₹" style="width:120px; margin-top:0;" />
+            <input id="aName" placeholder="e.g. Flat 1 / HDFC Savings / EPF" style="flex:1; min-width:130px; margin-top:0;" />
+            <input id="aVal" type="number" placeholder="Current ₹" style="width:110px; margin-top:0;" />
+            <input id="aInv" type="number" placeholder="Buy ₹ (opt)" style="width:105px; margin-top:0;" />
             <button class="btn" onclick="submitAsset()">Add</button>
           </div>
           <details class="collapse-box" style="margin-top:10px;">
@@ -664,6 +702,13 @@
         <details class="collapse-box" style="margin-top:0; border-top:0; padding-top:0;">
           <summary><span class="label">💳 Liabilities &amp; Loans (<span id="debtTotalLbl">₹0</span>)</span></summary>
           <div id="loanList" class="sub" style="margin-top:6px;"></div>
+          <div class="row" style="margin-top:10px; flex-wrap:wrap;">
+            <input id="lName" placeholder="e.g. Home Loan / Car EMI" style="flex:1; min-width:130px; margin-top:0;" />
+            <input id="lOut" type="number" placeholder="Principal ₹" style="width:105px; margin-top:0;" />
+            <input id="lEmi" type="number" placeholder="EMI ₹/mo" style="width:95px; margin-top:0;" />
+            <input id="lRate" type="number" placeholder="%" style="width:60px; margin-top:0;" />
+            <button class="btn" onclick="submitLoan()">Add</button>
+          </div>
         </details>
       </div>
     </div>
@@ -743,6 +788,18 @@
         document.getElementById('apiPinInput').value = getApiPin();
       }
     }
+    function getMode() {
+      if (getApiUrl() && localStorage.getItem('DASH_MODE') !== 'local') return 'sheet';
+      return localStorage.getItem('DASH_MODE') || '';
+    }
+    function startLocalMode(withSample) {
+      localStorage.setItem('DASH_MODE', 'local');
+      if (withSample) seedLocalSampleData();
+      else if (!localStorage.getItem('DASH_LOCAL_DB_V1')) saveLocalDb(emptyLocalDb());
+      toggleApiSetup(false);
+      showToast(withSample ? 'Sample data loaded on-device ✨' : 'On-device private mode ready 🔒');
+      refreshAll(false);
+    }
     function saveApiUrl() {
       const url = document.getElementById('apiUrlInput').value.trim();
       const pin = document.getElementById('apiPinInput').value.trim();
@@ -750,6 +807,7 @@
         showToast('Paste a valid Apps Script .../exec URL');
         return;
       }
+      localStorage.setItem('DASH_MODE', 'sheet');
       localStorage.setItem(API_KEY, url);
       writeCookie(API_KEY, url);
       if (pin) { localStorage.setItem(PIN_KEY, pin); writeCookie(PIN_KEY, pin); }
@@ -761,6 +819,232 @@
       toggleApiSetup(false);
       showToast('Connected! Syncing Sheet...');
       refreshAll(false);
+    }
+
+    // 100% On-Device Local Storage Engine (Zero server calls!)
+    const LOCAL_DB_KEY = 'DASH_LOCAL_DB_V1';
+    const LOCAL_CATS = ['Food & Dining','Groceries','Transport & Fuel','Utilities & Bills','Shopping','Health & Medical','Rent & Housing','Subscriptions','Small and Habit','Investments & SIP','EMI & Debt','Donation & Charity','Income','Other','Uncategorized'];
+    function emptyLocalDb() {
+      return { tx: [], portfolio: [], liabilities: [], goals: [], cashEvents: [], recurring: [], settings: { MONTHLY_INCOME_OVERRIDE: 0, MIN_BANK_BUFFER: 50000, CC_UNBILLED_SPEND: 0 }, rules: {} };
+    }
+    function loadLocalDb() {
+      try { return Object.assign(emptyLocalDb(), JSON.parse(localStorage.getItem(LOCAL_DB_KEY) || '{}')); }
+      catch (_) { return emptyLocalDb(); }
+    }
+    function saveLocalDb(db) { localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(db)); }
+    function seedLocalSampleData() {
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const td = `${ym}-${String(now.getDate()).padStart(2, '0')}`;
+      const db = {
+        tx: [
+          { id: 's1', date: td, narration: 'Blue Tokai Coffee', amount: 240, type: 'debit', merchantKey: 'blue tokai', category: 'Small and Habit', source: 'manual' },
+          { id: 's2', date: `${ym}-02`, narration: 'Swiggy Dinner', amount: 480, type: 'debit', merchantKey: 'swiggy', category: 'Food & Dining', source: 'sample' },
+          { id: 's3', date: `${ym}-03`, narration: 'Zepto Groceries', amount: 1120, type: 'debit', merchantKey: 'zepto', category: 'Groceries', source: 'sample' },
+          { id: 's4', date: `${ym}-04`, narration: 'Uber Office Ride', amount: 310, type: 'debit', merchantKey: 'uber', category: 'Transport & Fuel', source: 'sample' },
+        ],
+        portfolio: [
+          { id: 'p1', name: 'HDFC Savings', type: 'Bank', liquidity: 'liquid', value: 185000, invested: 185000, notes: '' },
+          { id: 'p2', name: 'Nifty 50 Index', type: 'Mutual Fund', liquidity: 'semi_liquid', value: 420000, invested: 350000, notes: '' },
+          { id: 'p3', name: 'EPF Account', type: 'EPF', liquidity: 'locked', value: 310000, invested: 280000, notes: '' },
+        ],
+        liabilities: [
+          { id: 'l1', name: 'Car / Personal Loan', type: 'Loan', outstanding: 320000, ratePct: 9.2, emi: 12500, dueDay: '5', sanctioned: 0, undisbursed: 0, fullEmi: 12500, notes: '' },
+        ],
+        goals: [
+          { id: 'g1', name: 'Goa Trip', target: 40000, saved: 15000, monthly: 5000, targetDate: '', monthsLeft: 5 },
+          { id: 'g2', name: 'New iPhone', target: 80000, saved: 20000, monthly: 7500, targetDate: '', monthsLeft: 8 },
+        ],
+        cashEvents: [],
+        recurring: [
+          { signature: 'credit:salary', merchantKey: 'salary', kind: 'salary', label: 'Salary', amount: 115000, dueDay: 1, monthsSeen: 3, status: 'Confirmed', sample: 'SALARY CREDIT' },
+          { signature: 'debit:sip', merchantKey: 'zerodha sip', kind: 'sip', label: 'SIP / Investment', amount: 15000, dueDay: 10, monthsSeen: 3, status: 'Confirmed', sample: 'ZERODHA SIP' },
+          { signature: 'debit:rent', merchantKey: 'rent', kind: 'rent', label: 'Rent', amount: 22000, dueDay: 5, monthsSeen: 3, status: 'Confirmed', sample: 'RENT TRANSFER' },
+        ],
+        settings: { MONTHLY_INCOME_OVERRIDE: 0, MIN_BANK_BUFFER: 50000, CC_UNBILLED_SPEND: 1500 },
+        rules: {},
+      };
+      saveLocalDb(db);
+    }
+    function exportLocalBackup() {
+      const blob = new Blob([localStorage.getItem(LOCAL_DB_KEY) || '{}'], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'dash-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.click();
+      showToast('Backup downloaded ⬇️');
+    }
+    function importLocalBackup(input) {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const parsed = JSON.parse(r.result);
+          saveLocalDb(Object.assign(emptyLocalDb(), parsed));
+          localStorage.setItem('DASH_MODE', 'local');
+          toggleApiSetup(false);
+          showToast('Backup restored! ✨');
+          refreshAll(false);
+        } catch (_) { showToast('Invalid backup file'); }
+      };
+      r.readAsText(f);
+    }
+    function localComputeDashboard() {
+      const db = loadLocalDb();
+      const now = new Date();
+      const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const todayIso = `${monthKey}-${String(now.getDate()).padStart(2, '0')}`;
+      const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const daysLeft = Math.max(1, totalDays - now.getDate() + 1);
+      const fixedCats = new Set(['Rent & Housing', 'EMI & Debt', 'Investments & SIP']);
+      let spentThisMonth = 0, spentToday = 0;
+      const categoryTotals = {};
+      db.tx.forEach((t) => {
+        if (t.type !== 'debit') return;
+        if (t.date.startsWith(monthKey)) {
+          if (!fixedCats.has(t.category)) {
+            spentThisMonth += t.amount;
+            if (t.date === todayIso) spentToday += t.amount;
+          }
+          if (t.category !== 'Income') categoryTotals[t.category] = (categoryTotals[t.category] || 0) + t.amount;
+        }
+      });
+      const totalAssets = db.portfolio.reduce((s, a) => s + Number(a.value || 0), 0);
+      const liquidCash = db.portfolio.filter((a) => a.liquidity === 'liquid' || /^(bank|cash)$/i.test(a.type)).reduce((s, a) => s + Number(a.value || 0), 0);
+      const totalDebt = db.liabilities.reduce((s, l) => s + Number(l.outstanding || 0), 0);
+      const minBuffer = Number(db.settings.MIN_BANK_BUFFER || 50000);
+      const ccUnbilled = Number(db.settings.CC_UNBILLED_SPEND || 0);
+      const salaryRec = db.recurring.filter((r) => r.status === 'Confirmed' && r.kind === 'salary').reduce((s, r) => s + r.amount, 0);
+      const expectedIncome = Number(db.settings.MONTHLY_INCOME_OVERRIDE || 0) || salaryRec;
+      const confirmedEmi = db.liabilities.reduce((s, l) => s + Number(l.emi || 0), 0);
+      const confirmedSipRentIns = db.recurring.filter((r) => r.status === 'Confirmed' && ['sip','rent','insurance','subscription_utility'].includes(r.kind)).reduce((s, r) => s + r.amount, 0);
+      const totalFixedOutflows = confirmedSipRentIns + confirmedEmi;
+      const goalsMonthly = db.goals.reduce((s, g) => s + Number(g.monthly || Math.ceil(Math.max(0, g.target - g.saved) / Math.max(1, g.monthsLeft || 12))), 0);
+      const monthlySurplusBeforeGoals = Math.max(0, expectedIncome - totalFixedOutflows);
+      const goalsShortfallMonthly = Math.max(0, goalsMonthly - monthlySurplusBeforeGoals);
+      const discretionaryBudget = Math.max(0, monthlySurplusBeforeGoals - goalsMonthly);
+      const spentBeforeToday = Math.max(0, spentThisMonth - spentToday);
+      const rawStart = discretionaryBudget - spentBeforeToday - ccUnbilled;
+      const rawRem = discretionaryBudget - spentThisMonth - ccUnbilled;
+      const usableCash = Math.max(0, liquidCash - minBuffer - ccUnbilled);
+      const liquidityCapped = liquidCash > 0 && usableCash < rawRem;
+      const startDay = liquidityCapped ? Math.min(rawStart, usableCash + spentToday) : rawStart;
+      const dailyAllowanceStartOfDay = startDay <= 0 ? 0 : Math.floor(startDay / daysLeft);
+      const remainingBudget = liquidityCapped ? usableCash : rawRem;
+      const safeToSpendToday = remainingBudget <= 0 ? 0 : Math.max(0, dailyAllowanceStartOfDay - spentToday);
+      const totalInflows = db.cashEvents.filter((e) => e.type === 'INFLOW').reduce((s, e) => s + e.amount, 0);
+      const totalOutflows = db.cashEvents.filter((e) => e.type === 'OUTFLOW').reduce((s, e) => s + e.amount, 0);
+      const projectedCash = liquidCash + totalInflows - totalOutflows;
+      const needsMonthly = confirmedEmi + db.recurring.filter((r) => r.status === 'Confirmed' && (r.kind === 'rent' || r.kind === 'insurance')).reduce((s, r) => s + r.amount, 0);
+      const sipOnly = db.recurring.filter((r) => r.status === 'Confirmed' && r.kind === 'sip').reduce((s, r) => s + r.amount, 0);
+      const needsPct = expectedIncome > 0 ? Math.round((needsMonthly * 100) / expectedIncome) : 0;
+      const wantsPct = expectedIncome > 0 ? Math.round((spentThisMonth * 100) / expectedIncome) : 0;
+      const savingsPct = expectedIncome > 0 ? Math.round(((sipOnly + goalsMonthly) * 100) / expectedIncome) : 0;
+      const emergencyMonths = needsMonthly > 0 ? Math.round((liquidCash / needsMonthly) * 10) / 10 : 0;
+      const emergencyTarget = needsMonthly * 6;
+      const monthlyForecast = [];
+      let rc = liquidCash, lowestCash = liquidCash, lowestMonth = monthKey;
+      const monthlyNet = expectedIncome - totalFixedOutflows - goalsMonthly - spentThisMonth;
+      for (let m = 0; m < 12; m++) {
+        const dObj = new Date(now.getFullYear(), now.getMonth() + m, 1);
+        const mk = `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}`;
+        if (m > 0) rc += monthlyNet;
+        if (rc < lowestCash) { lowestCash = rc; lowestMonth = mk; }
+        monthlyForecast.push({ month: mk, projectedCash: Math.round(rc), inflows: 0, outflows: 0 });
+      }
+      let eq = 0, debt = 0, prop = 0, cash = 0;
+      db.portfolio.forEach((a) => {
+        const t = String(a.type || '').toLowerCase();
+        if (/stock|etf|mutual|esop/.test(t)) eq += a.value;
+        else if (/property|real/.test(t)) prop += a.value;
+        else if (a.liquidity === 'liquid' || /^(bank|cash)$/i.test(t)) cash += a.value;
+        else debt += a.value;
+      });
+      const den = totalAssets > 0 ? totalAssets : 1;
+      return {
+        monthKey, spendMonth: monthKey, daysLeft, expectedIncome, totalFixedOutflows, monthlySurplusBeforeGoals,
+        goalsMonthly, goalsShortfallMonthly, discretionaryBudget, spentThisMonth, spentToday, dailyAllowanceStartOfDay,
+        remainingBudget, safeToSpendToday, liquidityCapped, totalUndisbursed: 0, totalPostPossessionEmiDelta: 0,
+        postPossessionSafeToday: safeToSpendToday, latestBankBalance: liquidCash, liquidCash, minBuffer,
+        totalExpectedInflows: totalInflows, totalPlannedOutflows: totalOutflows, projectedCash, cashEvents: db.cashEvents,
+        alerts: [], monthlyEssentialBurn: needsMonthly, emergencyMonths, emergencyTarget, ccUnbilled,
+        needsPct, wantsPct, savingsPct, avgMonthlyHabitSpend: categoryTotals['Small and Habit'] || 0,
+        monthlyForecast, lowestMonth, lowestCash, prepaymentSummary: null,
+        allocation: { equityPct: Math.round((eq*100)/den), debtPct: Math.round((debt*100)/den), realEstatePct: Math.round((prop*100)/den), cashPct: Math.round((cash*100)/den) },
+        taxSummary: { sec80gDonations: 0, sec24bMaxEligible: totalDebt > 0 ? 200000 : 0, epfTracked: debt, hasInsurance: db.recurring.some((r) => r.kind === 'insurance') },
+        totalAssets, totalDebt, netWorth: totalAssets - totalDebt, portfolio: db.portfolio, liabilities: db.liabilities,
+        goals: db.goals.map((g) => Object.assign({}, g, { pct: g.target > 0 ? Math.min(100, Math.round((g.saved * 100) / g.target)) : 0 })),
+        recurring: db.recurring, categoryTotals, recentTx: db.tx.slice().sort((a,b) => (b.date||'').localeCompare(a.date||'')).slice(0, 50), categories: LOCAL_CATS,
+      };
+    }
+    function localRpc(fn, args) {
+      const db = loadLocalDb();
+      const now = new Date();
+      const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      if (fn === 'getDashboardData') return localComputeDashboard();
+      if (fn === 'addManualTransaction') {
+        const [, desc, amt, cat] = args;
+        const val = Number(amt || 0);
+        db.tx.unshift({ id: 'loc_' + Date.now(), date: todayIso, narration: desc, amount: val, type: 'debit', merchantKey: String(desc).toLowerCase(), category: cat || 'Other', source: 'manual' });
+        const b = db.portfolio.find((p) => p.type === 'Bank' || p.type === 'Cash');
+        if (b) b.value = Math.max(0, b.value - val);
+      } else if (fn === 'deleteTransaction') {
+        const [id] = args;
+        const idx = db.tx.findIndex((t) => t.id === id);
+        if (idx !== -1) {
+          const t = db.tx[idx];
+          if (t.source === 'manual') {
+            const b = db.portfolio.find((p) => p.type === 'Bank' || p.type === 'Cash');
+            if (b) b.value += t.amount;
+          }
+          db.tx.splice(idx, 1);
+        }
+      } else if (fn === 'updateTransactionCategory') {
+        const [id, key, cat] = args;
+        db.tx.forEach((t) => { if (t.id === id || (key && t.merchantKey === key)) t.category = cat; });
+      } else if (fn === 'addGoalOrExpense') {
+        const [, name, target, saved, monthly, dt] = args;
+        const mLeft = 12;
+        const mc = monthly > 0 ? monthly : Math.ceil(Math.max(0, target - saved) / mLeft);
+        db.goals.push({ id: 'g_' + Date.now(), name, target: Number(target), saved: Number(saved || 0), monthly: mc, targetDate: dt || '', monthsLeft: mLeft });
+      } else if (fn === 'updateGoalSaved') {
+        const [id, delta] = args;
+        const g = db.goals.find((x) => x.id === id);
+        if (g) g.saved = Math.max(0, g.saved + Number(delta || 0));
+      } else if (fn === 'deleteConfigItem') {
+        const [id] = args;
+        db.goals = db.goals.filter((g) => g.id !== id);
+        db.cashEvents = db.cashEvents.filter((e) => e.id !== id);
+      } else if (fn === 'setConfigSetting') {
+        db.settings[args[0]] = Number(args[1] || 0);
+      } else if (fn === 'addCashEvent') {
+        db.cashEvents.push({ id: 'ev_' + Date.now(), type: args[0], name: args[1], amount: Number(args[2] || 0), date: args[3] || '' });
+      } else if (fn === 'addPortfolioAsset') {
+        db.portfolio.push({ id: 'p_' + Date.now(), name: args[0], type: args[1], liquidity: args[2], value: Number(args[3] || 0), invested: Number(args[4] || 0), notes: args[5] || '' });
+      } else if (fn === 'addLiability') {
+        db.liabilities.push({ id: 'l_' + Date.now(), name: args[0], type: 'Loan', outstanding: Number(args[1] || 0), ratePct: Number(args[2] || 9), emi: Number(args[3] || 0), dueDay: '5', sanctioned: 0, undisbursed: 0, fullEmi: Number(args[3] || 0), notes: '' });
+      } else if (fn === 'importStatementText') {
+        const lines = String(args[0] || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        let imported = 0;
+        lines.forEach((line, idx) => {
+          const cols = line.includes('\t') ? line.split('\t') : line.split(',');
+          if (cols.length < 3) return;
+          const dt = String(cols[0]).trim();
+          const narr = String(cols[1] || '').trim();
+          const amt = parseFloat(String(cols[2] || '0').replace(/[^\d.]/g, '')) || 0;
+          if (!narr || amt <= 0) return;
+          db.tx.unshift({ id: 'imp_' + Date.now() + '_' + idx, date: /^\d{4}-\d{2}-\d{2}$/.test(dt) ? dt : todayIso, narration: narr, amount: amt, type: 'debit', merchantKey: narr.toLowerCase().slice(0, 20), category: 'Other', source: 'local_import' });
+          imported++;
+        });
+        saveLocalDb(db);
+        return { imported, data: localComputeDashboard() };
+      } else if (fn === 'updateRecurringRule') {
+        const r = db.recurring.find((x) => x.signature === args[0]);
+        if (r) { if (args[1]) r.status = args[1]; if (args[2]) r.kind = args[2]; if (args[3]) r.amount = Number(args[3]); }
+      }
+      saveLocalDb(db);
+      return { ok: true, data: localComputeDashboard() };
     }
 
     function jsonpCall(url, fn, args) {
@@ -792,11 +1076,18 @@
           if (prop === 'withSuccessHandler') return (fn) => makeRunner(fn, errCb);
           if (prop === 'withFailureHandler') return (fn) => makeRunner(okCb, fn);
           return (...args) => {
+            const mode = getMode();
             const url = getApiUrl();
-            if (!url) {
-              toggleApiSetup(true);
-              document.getElementById('skeleton').classList.add('hidden');
-              if (errCb) errCb(new Error('Set Apps Script URL first'));
+            if (mode === 'local' || (!mode && !url)) {
+              if (!mode && !url) {
+                localStorage.setItem('DASH_MODE', 'local');
+                if (!localStorage.getItem(LOCAL_DB_KEY)) seedLocalSampleData();
+                showToast('Demo Mode (On-Device) · Tap ⚙️ to Start Fresh');
+              }
+              try {
+                const res = localRpc(prop, args);
+                if (okCb) okCb(res);
+              } catch (e) { if (errCb) errCb(e); }
               return;
             }
             const pin = getApiPin();
@@ -1051,29 +1342,31 @@
       const usedPct = dailyStart > 0 ? Math.min(100, Math.max(0, Math.round((spentToday * 100) / dailyStart))) : (safe > 0 ? 0 : 100);
       const leftPct = safe <= 0 ? 0 : Math.max(0, 100 - usedPct);
 
-      if (safe <= 0 || remaining <= 0 || usedPct > 85) {
+      if (safe <= 0 || remaining <= 0 || leftPct <= 30) {
         const deficitText = remaining < 0
           ? `Over monthly pool by ${inr(Math.abs(remaining))} — pause non-essentials.`
           : safe <= 0
-            ? `Today's limit hit — switch to No-Spend mode & protect your buffer.`
-            : `Only ${leftPct}% of today left — slow down for the rest of the day.`;
+            ? `Today's limit hit — switch to No-Spend mode!`
+            : `Only ${leftPct}% of today left — slow down for today.`;
         return {
           cls: 'mood-worry',
           color: 'var(--red)',
           barBg: 'linear-gradient(90deg, #FF5C77, #FF8A5B)',
-          chip: '🚨 Vibe: Wallet on E',
+          chip: '<span class="mood-chip-ico">🥵</span> Vibe: Red Alert',
+          emojis: ['🚨', '💸', '🥵'],
           copy: deficitText,
           usedPct,
           leftPct
         };
       }
-      if (usedPct >= 45) {
+      if (leftPct < 70) {
         return {
           cls: 'mood-caution',
           color: 'var(--amber)',
           barBg: 'linear-gradient(90deg, #F6C85F, #FFAD42)',
-          chip: '🧘 Vibe: Cautious Calm',
-          copy: `${usedPct}% of today's limit used — steady pace, keep impulse spends chill.`,
+          chip: '<span class="mood-chip-ico">🧘</span> Vibe: Cautious Calm',
+          emojis: ['🧘', '⚖️', '😌'],
+          copy: `${leftPct}% of today left — steady pace, keep impulse spends chill.`,
           usedPct,
           leftPct
         };
@@ -1082,7 +1375,8 @@
         cls: 'mood-cheer',
         color: 'var(--green)',
         barBg: 'linear-gradient(90deg, #25C98B, #A3FF12)',
-        chip: '✨ Vibe: Green Light',
+        chip: '<span class="mood-chip-ico">🥳</span> Vibe: Green Light',
+        emojis: ['🥳', '✨', '🤑'],
         copy: `You're cruising with ${leftPct}% of today left — treat yourself guilt-free!`,
         usedPct,
         leftPct
@@ -1316,12 +1610,22 @@
         cMoreWrap.classList.add('hidden');
       }
 
-      // Mood Engine & Hero Gauge
+      // Mood Engine, Full-Page Theme & Emoji Reactions
       const mood = computeMood(d);
+      document.body.className = mood.cls;
       const heroCard = document.getElementById('heroCard');
       heroCard.className = 'card hero-card ' + mood.cls;
-      document.getElementById('moodChip').textContent = mood.chip;
+      document.getElementById('moodChip').innerHTML = mood.chip;
       document.getElementById('vibeCopy').textContent = mood.copy;
+      if (window._lastMoodCls !== mood.cls || window._forceBurst) {
+        window._lastMoodCls = mood.cls;
+        window._forceBurst = false;
+        let stage = heroCard.querySelector('.emoji-stage');
+        if (!stage) { stage = document.createElement('div'); stage.className = 'emoji-stage'; heroCard.appendChild(stage); }
+        stage.innerHTML = (mood.emojis || ['✨']).map((em, i) =>
+          `<span class="emoji-pop" style="left:${18 + i * 28}%; bottom:18%; animation-delay:${i * 0.14}s;">${em}</span>`
+        ).join('');
+      }
       animateValue(document.getElementById('safeToday'), d.safeToSpendToday);
 
       const circ = 238.76;
@@ -1572,8 +1876,15 @@
           </div>`).join('');
       document.getElementById('portTotalLbl').textContent = inr(d.totalAssets);
       document.getElementById('portfolioList').innerHTML = d.portfolio.length === 0
-        ? 'No assets added yet — add rows in the <b>Portfolio</b> sheet tab.'
-        : d.portfolio.map((a) => `<div class="tx-item"><span>${a.name} (${a.type})</span><strong>${inr(a.value)}</strong></div>`).join('');
+        ? 'No assets added yet — add your bank balance, flats, or investments below.'
+        : d.portfolio.map((a) => {
+          const gain = a.invested > 0 && a.value !== a.invested ? a.value - a.invested : 0;
+          const gainPct = gain !== 0 && a.invested > 0 ? Math.round((gain * 100) / a.invested) : 0;
+          const gainTag = gain !== 0
+            ? `<div class="sub" style="color:${gain >= 0 ? 'var(--green)' : 'var(--red)'};">Bought ${inr(a.invested)} · ${gain >= 0 ? '+' : ''}${inr(gain)} (${gain >= 0 ? '+' : ''}${gainPct}%)</div>`
+            : '';
+          return `<div class="tx-item"><div><div>${a.name} (${a.type})</div>${gainTag}</div><strong>${inr(a.value)}</strong></div>`;
+        }).join('');
       document.getElementById('debtTotalLbl').textContent = inr(d.totalDebt);
       document.getElementById('loanList').innerHTML = d.liabilities.length === 0
         ? 'No loans added yet — add rows in the <b>Liabilities</b> sheet tab.'
@@ -1642,11 +1953,30 @@
       const type = document.getElementById('aType').value;
       const name = document.getElementById('aName').value.trim();
       const val = parseFloat(document.getElementById('aVal').value);
-      if (!name || !val) { showToast('Enter asset name & value'); return; }
+      const inv = parseFloat(document.getElementById('aInv').value || '0') || val;
+      if (!name || !val) { showToast('Enter asset name & current value'); return; }
       const liq = (type === 'Bank' || type === 'Cash') ? 'liquid' : (type === 'EPF' || type === 'ESOP' || type === 'Property') ? 'locked' : 'semi_liquid';
       document.getElementById('aName').value = '';
       document.getElementById('aVal').value = '';
-      google.script.run.withSuccessHandler((res) => applyRes(res, 'Asset added to Portfolio')).withFailureHandler(onRpcErr).addPortfolioAsset(name, type, liq, val, val, '');
+      document.getElementById('aInv').value = '';
+      google.script.run.withSuccessHandler((res) => applyRes(res, 'Asset added to Portfolio')).withFailureHandler(onRpcErr).addPortfolioAsset(name, type, liq, val, inv, '');
+    }
+    function saveIncomeOverride() {
+      const val = parseFloat(document.getElementById('incomeOverrideInput').value || '0');
+      document.getElementById('incomeOverrideInput').value = '';
+      google.script.run.withSuccessHandler((res) => applyRes(res, 'Monthly income updated')).withFailureHandler(onRpcErr).setConfigSetting('MONTHLY_INCOME_OVERRIDE', val);
+    }
+    function submitLoan() {
+      const name = document.getElementById('lName').value.trim();
+      const out = parseFloat(document.getElementById('lOut').value || '0');
+      const emi = parseFloat(document.getElementById('lEmi').value || '0');
+      const rate = parseFloat(document.getElementById('lRate').value || '9');
+      if (!name || (!out && !emi)) { showToast('Enter loan name & principal/EMI'); return; }
+      document.getElementById('lName').value = '';
+      document.getElementById('lOut').value = '';
+      document.getElementById('lEmi').value = '';
+      document.getElementById('lRate').value = '';
+      google.script.run.withSuccessHandler((res) => applyRes(res, 'Loan added')).withFailureHandler(onRpcErr).addLiability(name, out, rate, emi);
     }
     function submitCashEvent() {
       const type = document.getElementById('evType').value;
@@ -1664,6 +1994,7 @@
       const cat = PICKED_CAT || (amt <= 80 ? 'Small and Habit' : 'Other');
       const desc = cat;
       closeExpModal();
+      window._forceBurst = true;
       optimisticSpend(desc, amt, cat);
       showToast(`Logged ${inr(amt)} (${cat}) ⚡`);
       PENDING_OPS++;
@@ -1741,6 +2072,9 @@
     document.addEventListener('visibilitychange', autoSync);
     setInterval(() => { if (PENDING_OPS === 0 && document.visibilityState === 'visible') refreshAll(false); }, 60000);
 
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
     LAST_SYNC = Date.now();
     refreshAll(false);
   </script>
