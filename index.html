@@ -340,8 +340,8 @@
         </div>
         <div class="bar-bg" style="position:relative; z-index:1;"><div class="bar-fill" id="spendBar" style="width:0%"></div></div>
         <div class="stat-strip" style="position:relative; z-index:1; margin-top:6px;">
-          <div class="stat-box"><div class="s-lbl">Spent</div><div class="s-val" id="heroSpent">₹0</div></div>
-          <div class="stat-box"><div class="s-lbl">Pool Left</div><div class="s-val" id="heroLeft">₹0</div></div>
+          <div class="stat-box"><div class="s-lbl">Month Spent</div><div class="s-val" id="heroSpent">₹0</div></div>
+          <div class="stat-box"><div class="s-lbl">Month Left</div><div class="s-val" id="heroLeft">₹0</div></div>
           <div class="stat-box"><div class="s-lbl">CC Reserve</div><div class="s-val" id="ccUnbilledLbl">₹0</div></div>
         </div>
         <div class="sub" id="liquidityBanner" style="margin-top:8px; color:var(--amber); display:none; position:relative; z-index:1;"></div>
@@ -1032,17 +1032,19 @@
     }
 
     function computeMood(d) {
-      const budget = Number(d.discretionaryBudget || 0);
-      const used = Number(d.spentThisMonth || 0) + Number(d.ccUnbilled || 0);
-      const remaining = Number(d.remainingBudget !== undefined ? d.remainingBudget : (budget - used));
-      const usedPct = budget > 0 ? Math.min(100, Math.max(0, Math.round((used * 100) / budget))) : 100;
-      const leftPct = Math.max(0, 100 - usedPct);
       const safe = Number(d.safeToSpendToday || 0);
+      const spentToday = Number(d.spentToday || 0);
+      const dailyStart = Number(d.dailyAllowanceStartOfDay !== undefined ? d.dailyAllowanceStartOfDay : (safe + spentToday));
+      const remaining = Number(d.remainingBudget !== undefined ? d.remainingBudget : 0);
+      const usedPct = dailyStart > 0 ? Math.min(100, Math.max(0, Math.round((spentToday * 100) / dailyStart))) : (safe > 0 ? 0 : 100);
+      const leftPct = safe <= 0 ? 0 : Math.max(0, 100 - usedPct);
 
       if (safe <= 0 || remaining <= 0 || usedPct > 85) {
         const deficitText = remaining < 0
-          ? `Over pool by ${inr(Math.abs(remaining))} — hit pause on non-essentials until payday.`
-          : `Today's allowance is ₹0 — switch to No-Spend Day mode & protect your buffer.`;
+          ? `Over monthly pool by ${inr(Math.abs(remaining))} — pause non-essentials.`
+          : safe <= 0
+            ? `Today's limit hit — switch to No-Spend mode & protect your buffer.`
+            : `Only ${leftPct}% of today left — slow down for the rest of the day.`;
         return {
           cls: 'mood-worry',
           color: 'var(--red)',
@@ -1059,7 +1061,7 @@
           color: 'var(--amber)',
           barBg: 'linear-gradient(90deg, #F6C85F, #FFAD42)',
           chip: '🧘 Vibe: Cautious Calm',
-          copy: `${usedPct}% of your monthly pool is used — steady pace, keep your impulse spends chill.`,
+          copy: `${usedPct}% of today's limit used — steady pace, keep impulse spends chill.`,
           usedPct,
           leftPct
         };
@@ -1069,7 +1071,7 @@
         color: 'var(--green)',
         barBg: 'linear-gradient(90deg, #25C98B, #A3FF12)',
         chip: '✨ Vibe: Green Light',
-        copy: `You're cruising with ${leftPct}% pool left — treat yourself guilt-free today!`,
+        copy: `You're cruising with ${leftPct}% of today left — treat yourself guilt-free!`,
         usedPct,
         leftPct
       };
@@ -1316,11 +1318,10 @@
       arc.style.strokeDashoffset = (circ * (1 - mood.leftPct / 100)).toFixed(2);
       document.getElementById('gaugePct').textContent = mood.leftPct + '%';
 
-      const ccRes = Number(d.ccUnbilled || 0);
-      document.getElementById('spentLabel').textContent = ccRes > 0
-        ? `Spent ${inr(d.spentThisMonth)} (+${inr(ccRes)} CC)`
-        : 'Spent ' + inr(d.spentThisMonth);
-      document.getElementById('poolLabel').textContent = 'of ' + inr(d.discretionaryBudget);
+      const spentToday = Number(d.spentToday || 0);
+      const dailyStart = Number(d.dailyAllowanceStartOfDay !== undefined ? d.dailyAllowanceStartOfDay : (Number(d.safeToSpendToday || 0) + spentToday));
+      document.getElementById('spentLabel').textContent = 'Spent today ' + inr(spentToday);
+      document.getElementById('poolLabel').textContent = 'of ' + inr(dailyStart) + '/day';
       document.getElementById('heroSpent').textContent = inr(d.spentThisMonth);
       document.getElementById('heroLeft').textContent = inr(Math.max(0, d.remainingBudget || 0));
       const bar = document.getElementById('spendBar');
