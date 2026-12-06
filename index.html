@@ -60,6 +60,20 @@
     }
     .mood-chip-ico { display: inline-block; animation: icoBounce 1.8s ease-in-out infinite; }
     @keyframes icoBounce { 0%,100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.22) rotate(8deg); } }
+
+    /* Animated SVG Wallet Buddy Character */
+    .buddy-wrap { width: 68px; height: 68px; flex-shrink: 0; cursor: pointer; filter: drop-shadow(0 8px 16px var(--mood-glow)); transition: transform .18s cubic-bezier(.34,1.56,.64,1); }
+    .buddy-wrap:active { transform: scale(0.86) rotate(-6deg); }
+    .mood-cheer .buddy-body { animation: buddyDance 2.2s ease-in-out infinite; transform-origin: 50% 80%; }
+    .mood-caution .buddy-body { animation: buddyZen 3.4s ease-in-out infinite; transform-origin: 50% 50%; }
+    .mood-worry .buddy-body { animation: buddyShake 0.45s ease-in-out infinite; transform-origin: 50% 60%; }
+    @keyframes buddyDance { 0%,100% { transform: translateY(0) rotate(-2deg) scaleY(1); } 50% { transform: translateY(-6px) rotate(3deg) scaleY(1.04); } }
+    @keyframes buddyZen { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    @keyframes buddyShake { 0%,100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-2px) rotate(-2deg); } 75% { transform: translateX(2px) rotate(2deg); } }
+    .buddy-blink { animation: blinkEye 4s infinite; transform-origin: center; }
+    @keyframes blinkEye { 0%,92%,100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+    .sweat-drop { animation: sweatFall 1.3s ease-in infinite; }
+    @keyframes sweatFall { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
     .wrap { max-width: 680px; margin: 0 auto; padding: 18px 16px 28px; }
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
     .brand-lockup { display:flex; align-items:center; gap:11px; min-width:0; }
@@ -397,22 +411,23 @@
           <span class="sub" id="daysLeft" style="font-weight:700;">--d left</span>
         </div>
         <div class="hero-grid">
+          <div class="buddy-wrap" id="dashBuddy" onclick="buddyPoke()" title="Tap your DASH Buddy!"></div>
           <div style="min-width:0; flex:1;">
-            <div class="label" style="margin-top:4px;">Safe to spend today</div>
-            <div class="hero" id="safeToday">₹0</div>
-            <div class="vibe-copy" id="vibeCopy">Loading your daily allowance...</div>
+            <div class="label" style="margin-top:2px;">Safe to spend today</div>
+            <div class="hero" id="safeToday" style="font-size:clamp(30px, 8vw, 42px);">₹0</div>
           </div>
-          <div class="gauge-wrap" title="Monthly discretionary pool remaining">
-            <svg width="92" height="92" viewBox="0 0 92 92">
+          <div class="gauge-wrap" title="Today's allowance remaining" style="width:78px; height:78px;">
+            <svg width="78" height="78" viewBox="0 0 92 92">
               <circle class="gauge-track" cx="46" cy="46" r="38"></circle>
               <circle class="gauge-arc" id="gaugeArc" cx="46" cy="46" r="38" stroke-dasharray="238.76" stroke-dashoffset="238.76"></circle>
             </svg>
             <div class="gauge-center">
-              <div class="gauge-pct" id="gaugePct">--%</div>
+              <div class="gauge-pct" id="gaugePct" style="font-size:13px;">--%</div>
               <div class="gauge-sub">left</div>
             </div>
           </div>
         </div>
+        <div class="vibe-copy" id="vibeCopy" style="position:relative; z-index:1; margin-top:2px;">Loading your daily allowance...</div>
         <div class="row sub" style="position:relative; z-index:1;">
           <span id="spentLabel">Spent ₹0</span>
           <span id="poolLabel">of ₹0</span>
@@ -1334,6 +1349,45 @@
         .getDashboardData();
     }
 
+    function renderBuddy(cls) {
+      const box = document.getElementById('dashBuddy');
+      if (!box) return;
+      const bodyFill = cls === 'mood-worry' ? '#FF5C77' : cls === 'mood-caution' ? '#F6C85F' : '#39E6A2';
+      const darkFill = cls === 'mood-worry' ? '#5C1120' : cls === 'mood-caution' ? '#4F3708' : '#0B2E20';
+      const eyes = cls === 'mood-cheer'
+        ? `<rect x="20" y="34" width="16" height="10" rx="4" fill="#0B100E"/><rect x="44" y="34" width="16" height="10" rx="4" fill="#0B100E"/><line x1="36" y1="38" x2="44" y2="38" stroke="#0B100E" stroke-width="2.5"/><line x1="23" y1="37" x2="29" y2="37" stroke="#A3FF12" stroke-width="2" stroke-linecap="round"/><line x1="47" y1="37" x2="53" y2="37" stroke="#A3FF12" stroke-width="2" stroke-linecap="round"/>`
+        : cls === 'mood-caution'
+          ? `<path d="M23 40 Q28 36 33 40" fill="none" stroke="#0B100E" stroke-width="3" stroke-linecap="round"/><path d="M47 40 Q52 36 57 40" fill="none" stroke="#0B100E" stroke-width="3" stroke-linecap="round"/>`
+          : `<g class="buddy-blink"><circle cx="28" cy="39" r="5" fill="#fff"/><circle cx="28" cy="39" r="2.5" fill="#0B100E"/><circle cx="52" cy="39" r="5" fill="#fff"/><circle cx="52" cy="39" r="2.5" fill="#0B100E"/></g>`;
+      const mouth = cls === 'mood-cheer'
+        ? `<path d="M31 50 Q40 59 49 50" fill="none" stroke="#0B100E" stroke-width="3.2" stroke-linecap="round"/>`
+        : cls === 'mood-caution'
+          ? `<line x1="33" y1="52" x2="47" y2="52" stroke="#0B100E" stroke-width="3" stroke-linecap="round"/>`
+          : `<ellipse cx="40" cy="54" rx="4.5" ry="5.5" fill="#0B100E"/>`;
+      const extra = cls === 'mood-worry'
+        ? `<path class="sweat-drop" d="M65 24 C65 24 70 31 65 35 C60 31 65 24 65 24 Z" fill="#38BDF8"/>`
+        : cls === 'mood-cheer'
+          ? `<circle cx="14" cy="20" r="2.5" fill="#A3FF12"/><circle cx="68" cy="18" r="2" fill="#A3FF12"/>`
+          : '';
+      box.innerHTML = `
+        <svg viewBox="0 0 80 80" width="68" height="68">
+          <g class="buddy-body">
+            <rect x="12" y="20" width="56" height="46" rx="14" fill="${bodyFill}" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>
+            <rect x="12" y="16" width="44" height="12" rx="6" fill="${darkFill}" opacity="0.55"/>
+            <rect x="52" y="37" width="19" height="12" rx="6" fill="${darkFill}"/>
+            <circle cx="62" cy="43" r="2.6" fill="#fff"/>
+            ${eyes}
+            ${mouth}
+            ${extra}
+          </g>
+        </svg>`;
+    }
+    function buddyPoke() {
+      window._forceBurst = true;
+      if (STATE) render(STATE);
+      showToast('Keep your streak going! 💪');
+    }
+
     function computeMood(d) {
       const safe = Number(d.safeToSpendToday || 0);
       const spentToday = Number(d.spentToday || 0);
@@ -1610,11 +1664,12 @@
         cMoreWrap.classList.add('hidden');
       }
 
-      // Mood Engine, Full-Page Theme & Emoji Reactions
+      // Mood Engine, Full-Page Theme, Animated Character & Emoji Reactions
       const mood = computeMood(d);
       document.body.className = mood.cls;
       const heroCard = document.getElementById('heroCard');
       heroCard.className = 'card hero-card ' + mood.cls;
+      renderBuddy(mood.cls);
       document.getElementById('moodChip').innerHTML = mood.chip;
       document.getElementById('vibeCopy').textContent = mood.copy;
       if (window._lastMoodCls !== mood.cls || window._forceBurst) {
