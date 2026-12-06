@@ -290,6 +290,7 @@
       <div class="label" style="margin-bottom:6px;">🔗 Connect Your Google Sheet</div>
       <div class="sub" style="margin-bottom:8px;">Paste your Google Apps Script <b>Web App /exec URL</b> once (saved on this device).</div>
       <input id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+      <input id="apiPinInput" type="password" placeholder="Secret PIN (optional — set in Sheet menu DASH → 7)" style="margin-top:6px;" />
       <div class="sub" id="apiErrMsg" style="color:var(--red); margin-top:6px; display:none;"></div>
       <div class="row" style="margin-top:10px;">
         <button class="btn" style="flex:1;" onclick="saveApiUrl()">Save &amp; Connect</button>
@@ -660,24 +661,54 @@
   <script>
     // GitHub Pages PWA Bridge: translates google.script.run calls to fetch() against Apps Script /exec
     const API_KEY = 'DASH_API_URL';
+    const PIN_KEY = 'DASH_API_PIN';
     function getApiUrl() { return (localStorage.getItem(API_KEY) || '').trim(); }
+    function getApiPin() { return (localStorage.getItem(PIN_KEY) || '').trim(); }
     function toggleApiSetup(forceOpen) {
       const card = document.getElementById('apiSetupCard');
       if (!card) return;
       const show = forceOpen !== undefined ? forceOpen : card.classList.contains('hidden');
       card.classList.toggle('hidden', !show);
-      if (show) document.getElementById('apiUrlInput').value = getApiUrl();
+      if (show) {
+        document.getElementById('apiUrlInput').value = getApiUrl();
+        document.getElementById('apiPinInput').value = getApiPin();
+      }
     }
     function saveApiUrl() {
       const url = document.getElementById('apiUrlInput').value.trim();
+      const pin = document.getElementById('apiPinInput').value.trim();
       if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(url)) {
         showToast('Paste a valid Apps Script .../exec URL');
         return;
       }
       localStorage.setItem(API_KEY, url);
+      if (pin) localStorage.setItem(PIN_KEY, pin); else localStorage.removeItem(PIN_KEY);
       toggleApiSetup(false);
       showToast('Connected! Syncing Sheet...');
       refreshAll(false);
+    }
+
+    function jsonpCall(url, fn, args) {
+      return new Promise((resolve, reject) => {
+        const cbName = '__dash_cb_' + Date.now() + '_' + Math.floor(Math.random() * 1e5);
+        const s = document.createElement('script');
+        const timer = setTimeout(() => { cleanup(); reject(new Error('Timeout (check Access = Anyone)')); }, 15000);
+        function cleanup() { clearTimeout(timer); delete window[cbName]; if (s.parentNode) s.parentNode.removeChild(s); }
+        window[cbName] = (data) => {
+          cleanup();
+          if (data && data.error) reject(new Error(data.error));
+          else resolve(data);
+        };
+        const sep = url.includes('?') ? '&' : '?';
+        const pin = getApiPin();
+        let src = `${url}${sep}api=1&callback=${cbName}${pin ? '&pin=' + encodeURIComponent(pin) : ''}`;
+        if (fn && fn !== 'getDashboardData') {
+          src += `&fn=${encodeURIComponent(fn)}&args=${encodeURIComponent(JSON.stringify(args || []))}`;
+        }
+        s.src = src;
+        s.onerror = () => { cleanup(); reject(new Error('Blocked or Access != Anyone')); };
+        document.head.appendChild(s);
+      });
     }
 
     if (!window.google || !window.google.script || !window.google.script.run) {
@@ -693,14 +724,16 @@
               if (errCb) errCb(new Error('Set Apps Script URL first'));
               return;
             }
+            const pin = getApiPin();
+            const pinQ = pin ? '&pin=' + encodeURIComponent(pin) : '';
             const req = prop === 'getDashboardData'
-              ? fetch(url + (url.includes('?') ? '&' : '?') + 'api=1', { method: 'GET', redirect: 'follow', credentials: 'omit' })
+              ? fetch(url + (url.includes('?') ? '&' : '?') + 'api=1' + pinQ, { method: 'GET', redirect: 'follow', credentials: 'omit' })
               : fetch(url, {
                   method: 'POST',
                   redirect: 'follow',
                   credentials: 'omit',
                   headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                  body: JSON.stringify({ fn: prop, args }),
+                  body: JSON.stringify({ fn: prop, args, pin }),
                 });
             req
               .then(async (r) => {
@@ -711,6 +744,14 @@
                 catch (_) { throw new Error('Deploy "New version" with Access: Anyone (got HTML instead of JSON)'); }
                 if (data && data.error) throw new Error(data.error);
                 return data;
+              })
+              .catch((fetchErr) => {
+                // Automatic CORS-proof JSONP fallback for GET & normal RPCs
+                const payloadLen = JSON.stringify(args || []).length;
+                if (payloadLen < 1600) {
+                  return jsonpCall(url, prop, args);
+                }
+                throw fetchErr;
               })
               .then((data) => {
                 const errBox = document.getElementById('apiErrMsg');
