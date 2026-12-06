@@ -890,10 +890,18 @@
       (db.liabilities || []).forEach((l) => lines.push(['LOAN', l.name, l.outstanding, l.emi, l.ratePct, ''].map(csvEsc).join(',')));
       (db.goals || []).forEach((g) => lines.push(['GOAL', g.name, g.target, g.saved, g.monthly, g.targetDate || ''].map(csvEsc).join(',')));
       Object.entries(db.settings || {}).forEach(([k, v]) => lines.push(['SETTING', k, v, '', '', ''].map(csvEsc).join(',')));
+      const fname = 'DASH-My-Money-' + new Date().toISOString().slice(0, 10) + '.csv';
       const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      try {
+        const file = new File([blob], fname, { type: 'text/csv' });
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: 'DASH Money Backup' }).catch(() => {});
+          return;
+        }
+      } catch (_) {}
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'DASH-My-Money-' + new Date().toISOString().slice(0, 10) + '.csv';
+      a.download = fname;
       a.click();
       showToast('Excel / CSV saved to device ⬇️');
     }
