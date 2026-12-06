@@ -712,8 +712,27 @@
     // GitHub Pages PWA Bridge: translates google.script.run calls to fetch() against Apps Script /exec
     const API_KEY = 'DASH_API_URL';
     const PIN_KEY = 'DASH_API_PIN';
-    function getApiUrl() { return (localStorage.getItem(API_KEY) || '').trim(); }
-    function getApiPin() { return (localStorage.getItem(PIN_KEY) || '').trim(); }
+    function readCookie(name) {
+      const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+      return m ? decodeURIComponent(m[1]) : '';
+    }
+    function writeCookie(name, val) {
+      document.cookie = `${name}=${encodeURIComponent(val || '')}; max-age=31536000; path=/; SameSite=Lax`;
+    }
+    (function hydrateFromHash() {
+      try {
+        if (location.hash && location.hash.startsWith('#c=')) {
+          const obj = JSON.parse(atob(decodeURIComponent(location.hash.slice(3))));
+          if (obj && obj.u) {
+            localStorage.setItem(API_KEY, obj.u);
+            writeCookie(API_KEY, obj.u);
+            if (obj.p) { localStorage.setItem(PIN_KEY, obj.p); writeCookie(PIN_KEY, obj.p); }
+          }
+        }
+      } catch (_) {}
+    })();
+    function getApiUrl() { return (localStorage.getItem(API_KEY) || readCookie(API_KEY) || '').trim(); }
+    function getApiPin() { return (localStorage.getItem(PIN_KEY) || readCookie(PIN_KEY) || '').trim(); }
     function toggleApiSetup(forceOpen) {
       const card = document.getElementById('apiSetupCard');
       if (!card) return;
@@ -732,7 +751,13 @@
         return;
       }
       localStorage.setItem(API_KEY, url);
-      if (pin) localStorage.setItem(PIN_KEY, pin); else localStorage.removeItem(PIN_KEY);
+      writeCookie(API_KEY, url);
+      if (pin) { localStorage.setItem(PIN_KEY, pin); writeCookie(PIN_KEY, pin); }
+      else { localStorage.removeItem(PIN_KEY); writeCookie(PIN_KEY, ''); }
+      try {
+        const token = btoa(JSON.stringify({ u: url, p: pin }));
+        history.replaceState(null, '', '#c=' + encodeURIComponent(token));
+      } catch (_) {}
       toggleApiSetup(false);
       showToast('Connected! Syncing Sheet...');
       refreshAll(false);
