@@ -352,6 +352,66 @@
       transition: all .28s cubic-bezier(.22,1,.36,1); z-index: 100;
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* PIN Lock Screen & Account Creation */
+    .lock-screen {
+      position: fixed; inset: 0; z-index: 250;
+      background: radial-gradient(circle at 50% 0%, rgba(16,185,129,0.16), transparent 55%), #0B100E;
+      backdrop-filter: blur(18px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px 20px; overflow-y: auto;
+    }
+    .lock-screen.hidden { display: none; }
+    .lock-card {
+      width: 100%; max-width: 360px; text-align: center;
+      background: rgba(19,29,24,0.88); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 26px; padding: 26px 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .lock-logo {
+      width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 12px;
+      background: linear-gradient(135deg, #10B981, #059669); color: #052014;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px; font-weight: 900; box-shadow: 0 10px 26px rgba(16,185,129,0.28);
+    }
+    .pin-dots { display: flex; justify-content: center; gap: 14px; margin: 18px 0 8px; }
+    .pin-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.28); background: transparent;
+      transition: all .15s ease;
+    }
+    .pin-dot.filled { background: #10B981; border-color: #10B981; transform: scale(1.1); box-shadow: 0 0 12px rgba(16,185,129,0.5); }
+    .pin-dot.err { background: #EF4444; border-color: #EF4444; }
+    .pin-pad {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      max-width: 260px; margin: 16px auto 0;
+    }
+    .pin-key {
+      height: 54px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.05); color: var(--text);
+      font-size: 20px; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform .08s, background .12s;
+    }
+    .pin-key:active { transform: scale(0.94); background: rgba(16,185,129,0.22); }
+    .pin-key.muted { font-size: 13px; font-weight: 700; color: var(--muted); background: transparent; border-color: transparent; }
+
+    /* Onboarding Setup Wizard */
+    .ob-steps { display: flex; gap: 6px; margin-bottom: 14px; }
+    .ob-step-bar { flex: 1; height: 4px; border-radius: 999px; background: rgba(255,255,255,0.1); transition: background .25s; }
+    .ob-step-bar.active { background: #10B981; }
+    .ob-field { margin-bottom: 12px; text-align: left; }
+    .ob-field label { display: block; font-size: 11px; font-weight: 750; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .04em; }
+    .ob-field input {
+      width: 100%; padding: 11px 13px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.28);
+      color: var(--text); font-size: 15px; font-weight: 700; outline: none;
+    }
+    .ob-field input:focus { border-color: #10B981; }
+    .ob-preview-box {
+      background: linear-gradient(135deg, rgba(16,185,129,0.18), rgba(5,150,105,0.06));
+      border: 1px solid rgba(16,185,129,0.35); border-radius: 18px;
+      padding: 18px 16px; text-align: center; margin: 10px 0 14px;
+    }
   </style>
 </head>
 <body>
@@ -378,6 +438,11 @@
         <button class="btn-ghost" style="flex:1; font-size:11px;" onclick="exportLocalBackup()">⬇️ Save Excel / CSV</button>
         <button class="btn-ghost" style="flex:1; font-size:11px;" onclick="document.getElementById('backupFile').click()">⬆️ Restore Excel / CSV</button>
         <input id="backupFile" type="file" accept=".csv,text/csv,application/json" class="hidden" onchange="importLocalBackup(this)" />
+      </div>
+      <div class="row" style="gap:8px; margin-top:8px;">
+        <button class="btn-ghost" style="flex:1; font-size:11px;" onclick="openOnboarding()">🧙 Setup Wizard</button>
+        <button class="btn-ghost" style="flex:1; font-size:11px;" onclick="lockAppNow()">🔒 Lock App</button>
+        <button class="btn-ghost" style="flex:1; font-size:11px;" onclick="promptChangePin()">🔑 Change PIN</button>
       </div>
       <button id="backToSheetBtn" class="btn hidden" style="width:100%; margin-top:10px;" onclick="switchBackToSheet()">☁️ Back to My Original Sheet</button>
     </div>
@@ -748,6 +813,155 @@
       </div>
       <div id="affordPreview" class="sub" style="text-align:center; margin-bottom:10px; display:none;"></div>
       <button class="btn" id="qLogBtn" style="width:100%; padding:14px; font-size:15px; border-radius:16px;" onclick="submitQuickSpend()">⚡ Log Expense</button>
+    </div>
+  </div>
+
+  <!-- Confidential Lock Screen & Account Creation -->
+  <div id="lockScreen" class="lock-screen hidden">
+    <div class="lock-card">
+      <div class="lock-logo">₹</div>
+      <div id="lockTitle" style="font-size:19px; font-weight:850; letter-spacing:-0.02em;">Unlock DASH</div>
+      <div id="lockSub" class="muted" style="font-size:12px; margin-top:4px;">Enter your 4-digit PIN to view your finances</div>
+
+      <!-- Create Account View -->
+      <div id="authCreateBox" class="hidden" style="margin-top:16px; text-align:left;">
+        <div class="ob-field">
+          <label>Your Name</label>
+          <input id="acctName" type="text" placeholder="e.g. Khora" autocomplete="name" />
+        </div>
+        <div class="ob-field">
+          <label>Set 4-Digit Security PIN</label>
+          <input id="acctPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" />
+        </div>
+        <div class="ob-field">
+          <label>Confirm 4-Digit PIN</label>
+          <input id="acctPin2" type="password" inputmode="numeric" maxlength="4" placeholder="••••" />
+        </div>
+        <div id="authCreateErr" style="color:#F87171; font-size:11px; min-height:16px; margin-bottom:8px;"></div>
+        <button class="btn" style="width:100%; padding:13px; border-radius:14px; font-size:14px;" onclick="createLocalAccount()">🔐 Create Private Account & Continue</button>
+        <button class="btn-ghost" style="width:100%; margin-top:8px; font-size:12px;" onclick="enterDemoFromLock()">✨ Try Demo Mode (No PIN)</button>
+      </div>
+
+      <!-- PIN Pad Unlock View -->
+      <div id="authPinBox" class="hidden">
+        <div class="pin-dots" id="pinDots">
+          <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+        </div>
+        <div id="pinErr" style="color:#F87171; font-size:11px; min-height:16px;"></div>
+        <div class="pin-pad">
+          <button class="pin-key" onclick="pinKey('1')">1</button>
+          <button class="pin-key" onclick="pinKey('2')">2</button>
+          <button class="pin-key" onclick="pinKey('3')">3</button>
+          <button class="pin-key" onclick="pinKey('4')">4</button>
+          <button class="pin-key" onclick="pinKey('5')">5</button>
+          <button class="pin-key" onclick="pinKey('6')">6</button>
+          <button class="pin-key" onclick="pinKey('7')">7</button>
+          <button class="pin-key" onclick="pinKey('8')">8</button>
+          <button class="pin-key" onclick="pinKey('9')">9</button>
+          <button class="pin-key muted" onclick="pinClear()">Clear</button>
+          <button class="pin-key" onclick="pinKey('0')">0</button>
+          <button class="pin-key muted" onclick="pinBack()">⌫</button>
+        </div>
+        <button class="btn-ghost" style="width:100%; margin-top:14px; font-size:11px; border:none;" onclick="resetAccountPrompt()">Forgot PIN / Reset Account</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guided Initial Setup Wizard -->
+  <div id="onboardModal" class="modal-backdrop hidden">
+    <div class="modal-sheet" style="max-width:440px; max-height:90vh; overflow-y:auto;">
+      <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div>
+          <div id="obBadge" style="font-size:11px; font-weight:800; color:#10B981; text-transform:uppercase; letter-spacing:.06em;">Step 1 of 4</div>
+          <div id="obHeading" style="font-size:18px; font-weight:850;">Monthly Income</div>
+        </div>
+        <button class="btn-ghost" style="padding:6px 10px; font-size:12px;" onclick="closeOnboarding()">Skip</button>
+      </div>
+      <div class="ob-steps">
+        <div class="ob-step-bar active" id="obBar1"></div>
+        <div class="ob-step-bar" id="obBar2"></div>
+        <div class="ob-step-bar" id="obBar3"></div>
+        <div class="ob-step-bar" id="obBar4"></div>
+      </div>
+
+      <!-- Step 1: Monthly Income -->
+      <div id="obStep1">
+        <div class="muted" style="font-size:12px; margin-bottom:14px;">How much net salary / take-home income hits your bank each month?</div>
+        <div class="ob-field">
+          <label>Monthly Take-Home Income (₹)</label>
+          <input id="obIncome" type="number" inputmode="numeric" placeholder="e.g. 150000" />
+        </div>
+        <div class="ob-field">
+          <label>Minimum Bank Safety Buffer (₹)</label>
+          <input id="obBuffer" type="number" inputmode="numeric" placeholder="e.g. 25000" value="25000" />
+        </div>
+      </div>
+
+      <!-- Step 2: Fixed Commitments (EMIs, SIPs, RDs, Bills) -->
+      <div id="obStep2" class="hidden">
+        <div class="muted" style="font-size:12px; margin-bottom:14px;">Enter your fixed monthly commitments so DASH protects them from your daily spend limit.</div>
+        <div class="ob-field">
+          <label>Total Monthly Loan EMIs (₹)</label>
+          <input id="obEmi" type="number" inputmode="numeric" placeholder="e.g. 32000 (0 if none)" value="0" />
+        </div>
+        <div class="ob-field">
+          <label>Monthly SIPs & RDs (₹)</label>
+          <input id="obSipRd" type="number" inputmode="numeric" placeholder="e.g. 20000 (0 if none)" value="0" />
+        </div>
+        <div class="ob-field">
+          <label>Rent / Fixed Bills & Utilities (₹)</label>
+          <input id="obRentBills" type="number" inputmode="numeric" placeholder="e.g. 18000 (0 if none)" value="0" />
+        </div>
+      </div>
+
+      <!-- Step 3: Liquid Cash, Bank Accounts, FDs, Real Estate -->
+      <div id="obStep3" class="hidden">
+        <div class="muted" style="font-size:12px; margin-bottom:14px;">Where is your money parked today? This anchors your real liquidity & net worth.</div>
+        <div class="ob-field">
+          <label>Bank Balance + Liquid Cash in Hand (₹)</label>
+          <input id="obLiquid" type="number" inputmode="numeric" placeholder="e.g. 185000" />
+        </div>
+        <div class="ob-field">
+          <label>Fixed Deposits (FDs) / Liquid Debt (₹)</label>
+          <input id="obFd" type="number" inputmode="numeric" placeholder="e.g. 300000 (0 if none)" value="0" />
+        </div>
+        <div class="ob-field">
+          <label>Mutual Funds / Stocks / Gold (₹)</label>
+          <input id="obEquity" type="number" inputmode="numeric" placeholder="e.g. 450000 (0 if none)" value="0" />
+        </div>
+        <div class="ob-field">
+          <label>Real Estate / Property Current Value (₹)</label>
+          <input id="obProperty" type="number" inputmode="numeric" placeholder="0 if none" value="0" />
+        </div>
+        <div class="ob-field">
+          <label>Total Outstanding Loans Principal (₹)</label>
+          <input id="obLoanBal" type="number" inputmode="numeric" placeholder="0 if debt-free" value="0" />
+        </div>
+      </div>
+
+      <!-- Step 4: Computed Daily DASH Limit -->
+      <div id="obStep4" class="hidden">
+        <div class="ob-preview-box">
+          <div style="font-size:11px; font-weight:800; color:#10B981; text-transform:uppercase; letter-spacing:.08em;">Your Daily DASH Limit</div>
+          <div id="obDailyResult" style="font-size:38px; font-weight:900; letter-spacing:-0.03em; margin:6px 0;">₹0</div>
+          <div id="obDailySub" class="muted" style="font-size:12px;">Safe to spend per day after EMIs, SIPs, RDs & bills</div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12px; margin-bottom:14px;">
+          <div style="background:rgba(255,255,255,0.04); padding:10px; border-radius:12px;">
+            <div class="muted" style="font-size:10px;">MONTHLY SURPLUS</div>
+            <div id="obSurplusVal" style="font-weight:800; font-size:15px; margin-top:2px;">₹0</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.04); padding:10px; border-radius:12px;">
+            <div class="muted" style="font-size:10px;">NET WORTH</div>
+            <div id="obNetWorthVal" style="font-weight:800; font-size:15px; margin-top:2px;">₹0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row" style="gap:8px; margin-top:10px;">
+        <button id="obBackBtn" class="btn-ghost hidden" style="flex:1; padding:13px;" onclick="obPrev()">← Back</button>
+        <button id="obNextBtn" class="btn" style="flex:2; padding:13px; border-radius:14px; font-size:14px;" onclick="obNext()">Next →</button>
+      </div>
     </div>
   </div>
 
@@ -2179,8 +2393,309 @@
     if (navigator.storage && navigator.storage.persist) {
       navigator.storage.persist().catch(() => {});
     }
-    LAST_SYNC = Date.now();
-    refreshAll(false);
+
+    // --- Account Creation, 4-Digit PIN Lock & Guided Setup Wizard ---
+    const ACCT_KEY = 'DASH_ACCOUNT_V1';
+    let PIN_BUF = '';
+    let OB_STEP = 1;
+
+    function hashPin(pin) {
+      let h = 2166136261;
+      const s = 'DASH_SALT_2026_' + String(pin);
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return 'p_' + (h >>> 0).toString(16);
+    }
+    function loadAcct() {
+      try {
+        const raw = localStorage.getItem(ACCT_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      try {
+        const m = document.cookie.match(new RegExp('(?:^|; )' + ACCT_KEY + '=([^;]*)'));
+        if (m) return JSON.parse(decodeURIComponent(m[1]));
+      } catch (e) {}
+      return null;
+    }
+    function saveAcct(acct) {
+      const s = JSON.stringify(acct);
+      try { localStorage.setItem(ACCT_KEY, s); } catch (e) {}
+      try { document.cookie = ACCT_KEY + '=' + encodeURIComponent(s) + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
+    }
+
+    function showLockScreen(mode) {
+      const scr = document.getElementById('lockScreen');
+      const createBox = document.getElementById('authCreateBox');
+      const pinBox = document.getElementById('authPinBox');
+      const title = document.getElementById('lockTitle');
+      const sub = document.getElementById('lockSub');
+      const acct = loadAcct();
+      PIN_BUF = '';
+      renderPinDots(false);
+      document.getElementById('pinErr').textContent = '';
+      document.getElementById('authCreateErr').textContent = '';
+
+      if (mode === 'create' || !acct || !acct.pinHash) {
+        title.textContent = 'Create Your Private DASH';
+        sub.textContent = 'Your financial data stays 100% on this device, protected by your PIN.';
+        createBox.classList.remove('hidden');
+        pinBox.classList.add('hidden');
+      } else {
+        title.textContent = acct.name ? `Welcome back, ${acct.name}` : 'Unlock DASH';
+        sub.textContent = 'Enter your 4-digit PIN to view your finances';
+        createBox.classList.add('hidden');
+        pinBox.classList.remove('hidden');
+      }
+      scr.classList.remove('hidden');
+    }
+
+    function createLocalAccount() {
+      const name = (document.getElementById('acctName').value || '').trim();
+      const p1 = (document.getElementById('acctPin').value || '').trim();
+      const p2 = (document.getElementById('acctPin2').value || '').trim();
+      const err = document.getElementById('authCreateErr');
+      if (!name) { err.textContent = 'Please enter your name.'; return; }
+      if (!/^\d{4}$/.test(p1)) { err.textContent = 'PIN must be exactly 4 digits (0-9).'; return; }
+      if (p1 !== p2) { err.textContent = 'PINs do not match.'; return; }
+
+      const acct = { name, pinHash: hashPin(p1), lockEnabled: true, onboarded: false, createdAt: Date.now() };
+      saveAcct(acct);
+      try { localStorage.setItem('DASH_MODE_V1', 'local'); } catch (e) {}
+      if (!localStorage.getItem('DASH_LOCAL_DB_V1')) {
+        saveLocalDb(emptyLocalDb());
+      }
+      document.getElementById('lockScreen').classList.add('hidden');
+      showToast(`Account created for ${name} 🔐`);
+      LAST_SYNC = Date.now();
+      refreshAll(false);
+      openOnboarding();
+    }
+
+    function enterDemoFromLock() {
+      try {
+        localStorage.setItem('DASH_DEMO_SKIP', '1');
+        localStorage.setItem('DASH_MODE_V1', 'local');
+      } catch (e) {}
+      document.getElementById('lockScreen').classList.add('hidden');
+      startLocalMode(true);
+    }
+
+    function renderPinDots(isErr) {
+      const dots = document.querySelectorAll('#pinDots .pin-dot');
+      dots.forEach((d, i) => {
+        d.classList.toggle('filled', i < PIN_BUF.length);
+        d.classList.toggle('err', !!isErr);
+      });
+    }
+
+    function pinKey(digit) {
+      if (PIN_BUF.length >= 4) return;
+      PIN_BUF += digit;
+      document.getElementById('pinErr').textContent = '';
+      renderPinDots(false);
+      if (PIN_BUF.length === 4) {
+        const acct = loadAcct();
+        if (acct && hashPin(PIN_BUF) === acct.pinHash) {
+          document.getElementById('lockScreen').classList.add('hidden');
+          PIN_BUF = '';
+          LAST_SYNC = Date.now();
+          refreshAll(false);
+          if (!acct.onboarded) openOnboarding();
+        } else {
+          renderPinDots(true);
+          document.getElementById('pinErr').textContent = 'Incorrect PIN. Please try again.';
+          setTimeout(() => { PIN_BUF = ''; renderPinDots(false); }, 450);
+        }
+      }
+    }
+    function pinClear() { PIN_BUF = ''; renderPinDots(false); document.getElementById('pinErr').textContent = ''; }
+    function pinBack() { PIN_BUF = PIN_BUF.slice(0, -1); renderPinDots(false); }
+
+    function lockAppNow() {
+      const acct = loadAcct();
+      if (!acct || !acct.pinHash) {
+        showLockScreen('create');
+      } else {
+        showLockScreen('pin');
+      }
+    }
+
+    function promptChangePin() {
+      const acct = loadAcct();
+      if (!acct || !acct.pinHash) {
+        showLockScreen('create');
+        return;
+      }
+      const cur = prompt('Enter your current 4-digit PIN:');
+      if (cur === null) return;
+      if (hashPin(cur.trim()) !== acct.pinHash) {
+        showToast('Current PIN is incorrect');
+        return;
+      }
+      const next = prompt('Enter new 4-digit PIN:');
+      if (next === null) return;
+      if (!/^\d{4}$/.test(next.trim())) {
+        showToast('PIN must be exactly 4 digits');
+        return;
+      }
+      acct.pinHash = hashPin(next.trim());
+      acct.lockEnabled = true;
+      saveAcct(acct);
+      showToast('Security PIN updated 🔑');
+    }
+
+    function resetAccountPrompt() {
+      if (!confirm('Reset your PIN & local account? This will also clear local device data so you can start fresh.')) return;
+      try {
+        localStorage.removeItem(ACCT_KEY);
+        localStorage.removeItem('DASH_LOCAL_DB_V1');
+        localStorage.removeItem('DASH_DEMO_SKIP');
+        document.cookie = ACCT_KEY + '=; path=/; max-age=0';
+      } catch (e) {}
+      showLockScreen('create');
+    }
+
+    // --- Guided Initial Setup Wizard ---
+    function openOnboarding() {
+      OB_STEP = 1;
+      const db = loadLocalDb();
+      const num = (v) => (v && v > 0 ? v : '');
+      document.getElementById('obIncome').value = num(db.settings && db.settings.MONTHLY_INCOME_OVERRIDE);
+      document.getElementById('obBuffer').value = (db.settings && db.settings.MIN_BANK_BUFFER != null) ? db.settings.MIN_BANK_BUFFER : 25000;
+      const getRec = (id) => {
+        const r = (db.recurring || []).find((x) => x.signature === id);
+        return r ? r.amount : '';
+      };
+      document.getElementById('obEmi').value = getRec('onboard-emi');
+      document.getElementById('obSipRd').value = getRec('onboard-sip');
+      document.getElementById('obRentBills').value = getRec('onboard-rent');
+      const getPort = (id) => {
+        const p = (db.portfolio || []).find((x) => x.id === id);
+        return p ? p.value : '';
+      };
+      document.getElementById('obLiquid').value = getPort('onboard-liquid');
+      document.getElementById('obFd').value = getPort('onboard-fd');
+      document.getElementById('obEquity').value = getPort('onboard-equity');
+      document.getElementById('obProperty').value = getPort('onboard-property');
+      const loan = (db.liabilities || []).find((x) => x.id === 'onboard-loan');
+      document.getElementById('obLoanBal').value = loan ? loan.outstanding : '';
+
+      renderObStep();
+      document.getElementById('onboardModal').classList.remove('hidden');
+    }
+
+    function closeOnboarding() {
+      document.getElementById('onboardModal').classList.add('hidden');
+      const acct = loadAcct();
+      if (acct && !acct.onboarded) {
+        acct.onboarded = true;
+        saveAcct(acct);
+      }
+    }
+
+    function renderObStep() {
+      const titles = ['Monthly Income', 'EMIs, SIPs, RDs & Bills', 'Cash, Bank, FDs & Assets', 'Your Daily DASH Limit'];
+      document.getElementById('obBadge').textContent = `Step ${OB_STEP} of 4`;
+      document.getElementById('obHeading').textContent = titles[OB_STEP - 1];
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById('obStep' + i).classList.toggle('hidden', i !== OB_STEP);
+        document.getElementById('obBar' + i).classList.toggle('active', i <= OB_STEP);
+      }
+      document.getElementById('obBackBtn').classList.toggle('hidden', OB_STEP === 1);
+      document.getElementById('obNextBtn').textContent = OB_STEP === 4 ? '🚀 Launch My Dashboard' : (OB_STEP === 3 ? 'Calculate My DASH →' : 'Next →');
+    }
+
+    function saveOnboardingToDb() {
+      const val = (id) => Math.max(0, parseFloat(document.getElementById(id).value) || 0);
+      const income = val('obIncome');
+      const buffer = val('obBuffer');
+      const emi = val('obEmi');
+      const sipRd = val('obSipRd');
+      const rentBills = val('obRentBills');
+      const liquid = val('obLiquid');
+      const fd = val('obFd');
+      const equity = val('obEquity');
+      const property = val('obProperty');
+      const loanBal = val('obLoanBal');
+
+      const db = loadLocalDb();
+      db.settings = db.settings || {};
+      db.settings.MONTHLY_INCOME_OVERRIDE = income;
+      db.settings.MIN_BANK_BUFFER = buffer;
+
+      db.recurring = (db.recurring || []).filter((r) => !String(r.signature || '').startsWith('onboard-'));
+      if (emi > 0) db.recurring.push({ signature: 'onboard-emi', merchantKey: 'Loan EMIs', kind: 'emi', label: 'Monthly EMIs', amount: emi, dueDay: 5, monthsSeen: 3, status: 'Confirmed', sample: 'Setup Wizard' });
+      if (sipRd > 0) db.recurring.push({ signature: 'onboard-sip', merchantKey: 'SIPs & RDs', kind: 'sip', label: 'SIP / RD', amount: sipRd, dueDay: 10, monthsSeen: 3, status: 'Confirmed', sample: 'Setup Wizard' });
+      if (rentBills > 0) db.recurring.push({ signature: 'onboard-rent', merchantKey: 'Rent & Bills', kind: 'rent', label: 'Rent / Fixed Bills', amount: rentBills, dueDay: 1, monthsSeen: 3, status: 'Confirmed', sample: 'Setup Wizard' });
+
+      db.portfolio = (db.portfolio || []).filter((p) => !String(p.id || '').startsWith('onboard-'));
+      if (liquid > 0) db.portfolio.push({ id: 'onboard-liquid', name: 'Bank & Liquid Cash', type: 'Cash/Bank', liquidity: 'Liquid', value: liquid, invested: liquid, notes: 'Setup Wizard' });
+      if (fd > 0) db.portfolio.push({ id: 'onboard-fd', name: 'Fixed Deposits (FD)', type: 'FD/Debt', liquidity: 'Semi-Liquid', value: fd, invested: fd, notes: 'Setup Wizard' });
+      if (equity > 0) db.portfolio.push({ id: 'onboard-equity', name: 'Mutual Funds / Stocks', type: 'MF/Equity', liquidity: 'Liquid', value: equity, invested: equity, notes: 'Setup Wizard' });
+      if (property > 0) db.portfolio.push({ id: 'onboard-property', name: 'Real Estate / Property', type: 'Real Estate', liquidity: 'Illiquid', value: property, invested: property, notes: 'Setup Wizard' });
+
+      db.liabilities = (db.liabilities || []).filter((l) => l.id !== 'onboard-loan');
+      if (loanBal > 0) db.liabilities.push({ id: 'onboard-loan', name: 'Total Loans', type: 'Loan', outstanding: loanBal, ratePct: 9.0, emi: emi, dueDay: 5, sanctioned: loanBal, undisbursed: 0, fullEmi: emi, notes: 'Setup Wizard' });
+
+      try { localStorage.setItem('DASH_MODE_V1', 'local'); } catch (e) {}
+      saveLocalDb(db);
+      return localComputeDashboard();
+    }
+
+    function obPrev() {
+      if (OB_STEP > 1) { OB_STEP--; renderObStep(); }
+    }
+
+    function obNext() {
+      if (OB_STEP === 1) {
+        const inc = parseFloat(document.getElementById('obIncome').value) || 0;
+        if (inc <= 0) { showToast('Please enter your monthly take-home income'); return; }
+      }
+      if (OB_STEP < 3) {
+        OB_STEP++;
+        renderObStep();
+        return;
+      }
+      if (OB_STEP === 3) {
+        const d = saveOnboardingToDb();
+        document.getElementById('obDailyResult').textContent = inr(d.dailySafeSpend || 0) + '/day';
+        document.getElementById('obDailySub').textContent = d.liquidityCapped
+          ? 'Capped by current liquid cash above your bank buffer'
+          : 'Safe to spend daily after EMIs, SIPs, RDs & bills';
+        document.getElementById('obSurplusVal').textContent = inr(d.monthlySurplusBeforeGoals || 0);
+        document.getElementById('obNetWorthVal').textContent = inr(d.netWorth || 0);
+        OB_STEP = 4;
+        renderObStep();
+        return;
+      }
+      // Step 4 -> Launch
+      const d = saveOnboardingToDb();
+      const acct = loadAcct();
+      if (acct) { acct.onboarded = true; saveAcct(acct); }
+      document.getElementById('onboardModal').classList.add('hidden');
+      render(d);
+      showToast('Your DASH is ready! 🚀');
+    }
+
+    function initAuthAndBoot() {
+      const acct = loadAcct();
+      const hasDemoSkip = (() => { try { return localStorage.getItem('DASH_DEMO_SKIP') === '1'; } catch (e) { return false; } })();
+      const hasSheetUrl = !!getApiUrl();
+      if (acct && acct.pinHash && acct.lockEnabled !== false) {
+        showLockScreen('pin');
+        return;
+      }
+      if (!acct && !hasDemoSkip && !hasSheetUrl) {
+        showLockScreen('create');
+        return;
+      }
+      LAST_SYNC = Date.now();
+      refreshAll(false);
+    }
+
+    initAuthAndBoot();
   </script>
 </body>
 </html>
