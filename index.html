@@ -444,7 +444,6 @@
         <button class="btn-ghost" style="flex:1; font-size:11px;" onclick="lockAppNow()">🔒 Lock App</button>
         <button class="btn-ghost" style="flex:1; font-size:11px;" onclick="promptChangePin()">🔑 Change PIN</button>
       </div>
-      <button id="backToSheetBtn" class="btn hidden" style="width:100%; margin-top:10px;" onclick="switchBackToSheet()">☁️ Back to My Original Sheet</button>
     </div>
 
     <div id="skeleton">
@@ -997,32 +996,16 @@
         }
       } catch (_) {}
     })();
-    function getApiUrl() { return (localStorage.getItem(API_KEY) || readCookie(API_KEY) || '').trim(); }
-    function getApiPin() { return (localStorage.getItem(PIN_KEY) || readCookie(PIN_KEY) || '').trim(); }
+    function getApiUrl() { return ''; }
+    function getApiPin() { return ''; }
     function toggleApiSetup(forceOpen) {
       const card = document.getElementById('apiSetupCard');
       if (!card) return;
       const show = forceOpen !== undefined ? forceOpen : card.classList.contains('hidden');
       card.classList.toggle('hidden', !show);
-      if (show) {
-        const uEl = document.getElementById('apiUrlInput');
-        const pEl = document.getElementById('apiPinInput');
-        if (uEl) uEl.value = getApiUrl();
-        if (pEl) pEl.value = getApiPin();
-        const bBtn = document.getElementById('backToSheetBtn');
-        if (bBtn) bBtn.classList.toggle('hidden', !(getApiUrl() && getMode() === 'local'));
-      }
-    }
-    function switchBackToSheet() {
-      localStorage.setItem('DASH_MODE', 'sheet');
-      STATE = null;
-      toggleApiSetup(false);
-      showToast('Switched back to your Sheet ☁️');
-      refreshAll(false);
     }
     function getMode() {
-      if (getApiUrl() && localStorage.getItem('DASH_MODE') !== 'local') return 'sheet';
-      return localStorage.getItem('DASH_MODE') || '';
+      return 'local';
     }
     function startLocalMode(withSample) {
       localStorage.setItem('DASH_MODE', 'local');
