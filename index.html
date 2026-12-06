@@ -2386,8 +2386,27 @@
 
     // --- Account Creation, 4-Digit PIN Lock & Guided Setup Wizard ---
     const ACCT_KEY = 'DASH_ACCOUNT_V1';
+    const ACTIVE_KEY = 'DASH_LAST_ACTIVE_V1';
+    const IDLE_LOCK_MS = 5 * 60 * 1000; // 5 minutes auto-lock
     let PIN_BUF = '';
     let OB_STEP = 1;
+    let _lastTouchWrite = 0;
+
+    function touchActive(force) {
+      const now = Date.now();
+      if (!force && now - _lastTouchWrite < 4000) return;
+      _lastTouchWrite = now;
+      try { localStorage.setItem(ACTIVE_KEY, String(now)); } catch (e) {}
+    }
+    function isSessionUnlocked() {
+      try {
+        const t = parseInt(localStorage.getItem(ACTIVE_KEY) || '0', 10);
+        return t > 0 && (Date.now() - t) < IDLE_LOCK_MS;
+      } catch (e) { return false; }
+    }
+    function clearActiveSession() {
+      try { localStorage.removeItem(ACTIVE_KEY); } catch (e) {}
+    }
 
     function hashPin(pin) {
       let h = 2166136261;
@@ -2450,14 +2469,15 @@
       if (!/^\d{4}$/.test(p1)) { err.textContent = 'PIN must be exactly 4 digits (0-9).'; return; }
       if (p1 !== p2) { err.textContent = 'PINs do not match.'; return; }
 
-      const acct = { name, pinHash: hashPin(p1), lockEnabled: true, onboarded: false, createdAt: Date.now() };
+      const acct = { id: 'u_' + Date.now().toString(36), name, pinHash: hashPin(p1), lockEnabled: true, onboarded: false, createdAt: Date.now() };
       saveAcct(acct);
+      touchActive(true);
       try { localStorage.setItem('DASH_MODE_V1', 'local'); } catch (e) {}
       if (!localStorage.getItem('DASH_LOCAL_DB_V1')) {
         saveLocalDb(emptyLocalDb());
       }
       document.getElementById('lockScreen').classList.add('hidden');
-      showToast(`Account created for ${name} 🔐`);
+      showToast(`Signed in as ${name} 🔐`);
       LAST_SYNC = Date.now();
       refreshAll(false);
       openOnboarding();
@@ -2490,6 +2510,7 @@
         if (acct && hashPin(PIN_BUF) === acct.pinHash) {
           document.getElementById('lockScreen').classList.add('hidden');
           PIN_BUF = '';
+          touchActive(true);
           LAST_SYNC = Date.now();
           refreshAll(false);
           if (!acct.onboarded) openOnboarding();
@@ -2504,6 +2525,7 @@
     function pinBack() { PIN_BUF = PIN_BUF.slice(0, -1); renderPinDots(false); }
 
     function lockAppNow() {
+      clearActiveSession();
       const acct = loadAcct();
       if (!acct || !acct.pinHash) {
         showLockScreen('create');
@@ -2678,17 +2700,73 @@
     function initAuthAndBoot() {
       const acct = loadAcct();
       const hasDemoSkip = (() => { try { return localStorage.getItem('DASH_DEMO_SKIP') === '1'; } catch (e) { return false; } })();
-      const hasSheetUrl = !!getApiUrl();
+      const hasLocalDb = (() => { try { return !!localStorage.getItem('DASH_LOCAL_DB_V1'); } catch (e) { return false; } })();
+
       if (acct && acct.pinHash && acct.lockEnabled !== false) {
-        showLockScreen('pin');
-        return;
-      }
-      if (!acct && !hasDemoSkip && !hasSheetUrl) {
+        if (isSessionUnlocked()) {
+          touchActive(true);
+          LAST_SYNC = Date.now();
+          refreshAll(false);
+          if (!acct.onboarded) openOnboarding();
+        } else {
+          showLockScreen('pin');
+        }
+      } else if (!acct && !hasDemoSkip && !hasLocalDb) {
         showLockScreen('create');
         return;
+      } else {
+        LAST_SYNC = Date.now();
+        refreshAll(false);
       }
-      LAST_SYNC = Date.now();
-      refreshAll(false);
+
+      // Track user activity & auto-lock after 5 minutes of inactivity
+      ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach((ev) => {
+        window.addEventListener(ev, () => {
+          const scr = document.getElementById('lockScreen');
+          if (scr && scr.classList.contains('hidden')) touchActive(false);
+        }, { passive: true });
+      });
+
+      const checkAutoLock = () => {
+        const a = loadAcct();
+        const scr = document.getElementById('lockScreen');
+        if (a && a.pinHash && a.lockEnabled !== false && scr && scr.classList.contains('hidden') && !isSessionUnlocked()) {
+          showLockScreen('pin');
+        }
+      };
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkAutoLock();
+      });
+      setInterval(checkAutoLock, 30000);
+
+      // Double-tap anywhere on blank/card area to lock instantly
+      let _lastTapAt = 0, _lastTapX = 0, _lastTapY = 0;
+      const handleDoubleTap = (x, y, target) => {
+        if (!target || target.closest('button, input, select, textarea, a, label, summary, .pin-key, .cat-pick, #dashBuddy, .fab')) return;
+        const scr = document.getElementById('lockScreen');
+        const ob = document.getElementById('onboardModal');
+        if (!scr || !scr.classList.contains('hidden')) return;
+        if (ob && !ob.classList.contains('hidden')) return;
+        const a = loadAcct();
+        if (!a || !a.pinHash) return;
+        const now = Date.now();
+        if (now - _lastTapAt < 320 && Math.hypot(x - _lastTapX, y - _lastTapY) < 48) {
+          _lastTapAt = 0;
+          lockAppNow();
+          showToast('Locked 🔒');
+        } else {
+          _lastTapAt = now;
+          _lastTapX = x;
+          _lastTapY = y;
+        }
+      };
+      document.addEventListener('touchend', (e) => {
+        if (e.changedTouches && e.changedTouches.length === 1) {
+          const t = e.changedTouches[0];
+          handleDoubleTap(t.clientX, t.clientY, e.target);
+        }
+      }, { passive: true });
+      document.addEventListener('dblclick', (e) => handleDoubleTap(e.clientX, e.clientY, e.target));
     }
 
     initAuthAndBoot();
