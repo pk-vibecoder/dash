@@ -1,0 +1,27 @@
+{
+  "appId": "com.dash.money",
+  "appName": "DASH",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#0B100E"
+  },
+  "android": {
+    "backgroundColor": "#0B100E"
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0B100E",
+      "overlaysWebView": true
+    },
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "backgroundColor": "#0B100E",
+      "showSpinner": false
+    }
+  }
+}
