@@ -1191,7 +1191,7 @@
       const startDay = liquidityCapped ? Math.min(rawStart, usableCash + spentToday) : rawStart;
       const dailyAllowanceStartOfDay = startDay <= 0 ? 0 : Math.floor(startDay / daysLeft);
       const remainingBudget = liquidityCapped ? usableCash : rawRem;
-      const safeToSpendToday = remainingBudget <= 0 ? 0 : Math.max(0, dailyAllowanceStartOfDay - spentToday);
+      const safeToSpendToday = dailyAllowanceStartOfDay - spentToday;
       const totalInflows = db.cashEvents.filter((e) => e.type === 'INFLOW').reduce((s, e) => s + e.amount, 0);
       const totalOutflows = db.cashEvents.filter((e) => e.type === 'OUTFLOW').reduce((s, e) => s + e.amount, 0);
       const projectedCash = liquidCash + totalInflows - totalOutflows;
@@ -1426,7 +1426,10 @@
     })();
 
     let STATE = null;
-    const inr = (n) => '₹' + Math.round(Number(n || 0)).toLocaleString('en-IN');
+    const inr = (n) => {
+      const v = Math.round(Number(n || 0));
+      return (v < 0 ? '-₹' : '₹') + Math.abs(v).toLocaleString('en-IN');
+    };
     const CAT_COLORS = ['#39E6A2', '#38BDF8', '#A78BFA', '#F6C85F', '#FB7185', '#34D399', '#F472B6', '#60A5FA', '#FBBF24', '#94A3B8'];
 
     function showToast(msg) {
@@ -1440,14 +1443,16 @@
     function animateValue(el, target) {
       const end = Math.round(Number(target || 0));
       const start = Number(el.dataset.val || 0);
+      const cry = (v) => (el.id === 'safeToday' && Math.round(v) < 0) ? ' 😭' : '';
       el.dataset.val = end;
-      if (start === end) { el.textContent = inr(end); return; }
+      if (start === end) { el.textContent = inr(end) + cry(end); return; }
       const dur = 650;
       const t0 = performance.now();
       function frame(now) {
         const p = Math.min(1, (now - t0) / dur);
         const ease = 1 - Math.pow(1 - p, 3);
-        el.textContent = inr(start + (end - start) * ease);
+        const cur = start + (end - start) * ease;
+        el.textContent = inr(cur) + cry(cur);
         if (p < 1) requestAnimationFrame(frame);
       }
       requestAnimationFrame(frame);
@@ -1466,7 +1471,7 @@
         d.spentThisMonth = Number(d.spentThisMonth || 0) + amt;
         d.spentToday = Number(d.spentToday || 0) + amt;
         d.remainingBudget = Number(d.remainingBudget || 0) - amt;
-        d.safeToSpendToday = d.remainingBudget <= 0 ? 0 : Math.max(0, startLimit - d.spentToday);
+        d.safeToSpendToday = startLimit - d.spentToday;
       }
       d.liquidCash = Math.max(0, (d.liquidCash || 0) - amt);
       d.totalAssets = Math.max(0, (d.totalAssets || 0) - amt);
@@ -1641,17 +1646,19 @@
       const leftPct = safe <= 0 ? 0 : Math.max(0, 100 - usedPct);
 
       if (safe <= 0 || remaining <= 0 || leftPct <= 30) {
-        const deficitText = remaining < 0
-          ? `Over monthly pool by ${inr(Math.abs(remaining))} — pause non-essentials.`
-          : safe <= 0
-            ? `Today's limit hit — switch to No-Spend mode!`
-            : `Only ${leftPct}% of today left — slow down for today.`;
+        const deficitText = safe < 0
+          ? `Overspent by ${inr(Math.abs(safe))} today — wallet is crying, chill till tomorrow!`
+          : remaining < 0
+            ? `Over monthly pool by ${inr(Math.abs(remaining))} — pause non-essentials.`
+            : safe <= 0
+              ? `Today's limit hit — switch to No-Spend mode!`
+              : `Only ${leftPct}% of today left — slow down for today.`;
         return {
           cls: 'mood-worry',
           color: 'var(--red)',
           barBg: 'linear-gradient(90deg, #FF5C77, #FF8A5B)',
-          chip: '<span class="mood-chip-ico">🥵</span> Vibe: Red Alert',
-          emojis: ['🚨', '💸', '🥵'],
+          chip: safe < 0 ? '<span class="mood-chip-ico">😭</span> Vibe: Wallet Crying' : '<span class="mood-chip-ico">🥵</span> Vibe: Red Alert',
+          emojis: safe < 0 ? ['😭', '💸', '💧'] : ['🚨', '💸', '🥵'],
           copy: deficitText,
           usedPct,
           leftPct
@@ -1774,13 +1781,13 @@
       if (Number(d.safeToSpendToday || 0) <= 0 || Number(d.remainingBudget || 0) <= 0) {
         const habit = Number(d.avgMonthlyHabitSpend || 0);
         const habitTip = habit > 1000
-          ? ` Cutting half your ${inr(habit)}/mo habit spends frees ${inr(habit / 2)}/mo next cycle.`
+          ? ` Cutting half your ${inr(habit)}/mo habit spends frees up ${inr(habit / 2)}/mo next month 👀`
           : '';
         moves.push({
-          tag: 'ACT NOW',
+          tag: '🚨 CHILL BRO',
           color: 'var(--red)',
-          title: `Switch to No-Spend Mode for ${d.daysLeft || 1}d`,
-          action: `Pause Wants & delivery apps until payday to stop eroding your buffer.${habitTip}`
+          title: `No-Spend Era for ${d.daysLeft || 1}d 😭`,
+          action: `Close Swiggy/Zomato & Amazon rn — protect that bag till payday.${habitTip}`
         });
       }
 
@@ -1788,10 +1795,10 @@
       if (d.lowestCash !== undefined && Number(d.lowestCash) < minBuf) {
         const gap = Math.ceil(minBuf - Number(d.lowestCash));
         moves.push({
-          tag: 'ACT NOW',
+          tag: '⚠️ HEADS UP',
           color: 'var(--red)',
-          title: `Prevent ${d.lowestMonth} Cash Dip (${inr(d.lowestCash)})`,
-          action: `You dip ${inr(gap)} below your ${inr(minBuf)} buffer in ${d.lowestMonth}. Park ~${inr(Math.ceil(gap / 3))}/mo into liquid reserve or trim upcoming capex.`
+          title: `${d.lowestMonth} Looks Sus (${inr(d.lowestCash)})`,
+          action: `You dip ${inr(gap)} under your safety net in ${d.lowestMonth}. Stash ~${inr(Math.ceil(gap / 3))}/mo now so future-you isn't stressed.`
         });
       }
 
@@ -1801,25 +1808,25 @@
           const p = d.prepaymentSummary;
           const deploy = Math.min(200000, Math.floor(excessCash / 10000) * 10000);
           moves.push({
-            tag: 'OPPORTUNITY',
+            tag: '💸 BIG BRAIN',
             color: 'var(--green)',
-            title: `Cash Pile-Up: Prepay ${p.loanName} (${p.ratePct}%)`,
-            action: `You hold ${inr(excessCash)} above your 6m safety net. Prepaying ${inr(deploy)} now beats savings interest — a ₹2L lump sum saves ${inr(p.lump2LInterestSaved)} & cuts ${p.lump2LMonthsCut}m.`
+            title: `Flex That Cash: Prepay ${p.loanName} (${p.ratePct}%)`,
+            action: `${inr(excessCash)} just chilling above your 6m stash. Dropping ${inr(deploy)} kills ${inr(p.lump2LInterestSaved)} in interest & shaves ${p.lump2LMonthsCut}m off! 🔥`
           });
         } else if (Number(d.totalDebt || 0) > 0 && (d.liabilities || []).length > 0) {
           const topLoan = [...d.liabilities].sort((a, b) => (b.ratePct || 0) - (a.ratePct || 0))[0];
           moves.push({
-            tag: 'OPPORTUNITY',
+            tag: '💸 LEVEL UP',
             color: 'var(--green)',
-            title: `Idle Cash: Knock Down ${topLoan.name}`,
-            action: `You have ${inr(excessCash)} surplus liquid cash. Channel ${inr(Math.round(excessCash * 0.5))} toward ${topLoan.name} to cut interest drag.`
+            title: `Yeet Debt: Knock Down ${topLoan.name}`,
+            action: `You've got ${inr(excessCash)} extra sitting pretty. Throw ${inr(Math.round(excessCash * 0.5))} at ${topLoan.name} and watch that EMI shrink.`
           });
         } else {
           moves.push({
-            tag: 'OPPORTUNITY',
+            tag: '🚀 GLOW UP',
             color: 'var(--green)',
-            title: `Deploy ${inr(excessCash)} Idle Cash`,
-            action: `Your 6m emergency fund is full. Move ${inr(Math.round(excessCash * 0.6))} from savings into an index SIP or debt fund instead of ~3% idle interest.`
+            title: `Put ${inr(excessCash)} Idle Cash to Work`,
+            action: `Emergency bag is full! Move ${inr(Math.round(excessCash * 0.6))} out of lazy ~3% savings into an index SIP or debt fund.`
           });
         }
       }
@@ -1828,10 +1835,10 @@
       if ((d.emergencyMonths || 0) < 6 && emTarget > liq) {
         const gap = Math.round(emTarget - liq);
         moves.push({
-          tag: 'PROTECT',
+          tag: '🛡️ SAFETY NET',
           color: 'var(--amber)',
-          title: `Build 6m Runway (${d.emergencyMonths || 0}m → 6m)`,
-          action: `Add ${inr(gap)} more to liquid cash/FD before locking money into illiquid assets or aggressive prepayments.`
+          title: `Stack That 6m Runway (${d.emergencyMonths || 0}m → 6m)`,
+          action: `Drop ${inr(gap)} more into liquid cash/FD first — main character energy means never panicking on a rainy day.`
         });
       }
 
@@ -1839,38 +1846,38 @@
       if (Number(d.wantsPct || 0) > 30 && Number(d.expectedIncome || 0) > 0) {
         const excessWants = Math.round(((d.wantsPct - 30) / 100) * d.expectedIncome);
         moves.push({
-          tag: 'DISCIPLINE',
+          tag: '🛍️ VIBE CHECK',
           color: 'var(--purple)',
-          title: `Trim Wants (${d.wantsPct}% → ≤30%)`,
-          action: `Wants are running hot. Cap dining, shopping & impulse spends by ~${inr(excessWants)}/mo to restore balance.`
+          title: `Wants Are Lowkey Wild (${d.wantsPct}% → ≤30%)`,
+          action: `Dining & impulse buys are eating the budget. Dial it back by ~${inr(excessWants)}/mo and keep the drip guilt-free.`
         });
       }
       if (Number(d.savingsPct || 0) < 20 && Number(d.expectedIncome || 0) > 0) {
         const gapSav = Math.round(((20 - d.savingsPct) / 100) * d.expectedIncome);
         moves.push({
-          tag: 'DISCIPLINE',
+          tag: '📈 WEALTH ERA',
           color: 'var(--cyan)',
-          title: `Boost Wealth Rate (${d.savingsPct}% → 20%)`,
-          action: `Automate an extra ${inr(gapSav)}/mo SIP on payday so wealth compounds before discretionary spending starts.`
+          title: `Boost Your Wealth Flex (${d.savingsPct}% → 20%)`,
+          action: `Auto-SIP an extra ${inr(gapSav)}/mo on payday so your money compounds before you even touch it.`
         });
       }
 
       // 6. Protection Gap
       if (d.taxSummary && !d.taxSummary.hasInsurance) {
         moves.push({
-          tag: 'PROTECT',
+          tag: '🩺 NO CAP',
           color: 'var(--amber)',
-          title: `Log Term & Health Insurance`,
-          action: `No independent cover logged yet. A dedicated health + term policy shields your emergency runway from medical shocks.`
+          title: `Lock In Term & Health Cover`,
+          action: `Zero backup cover logged yet. One hospital bill shouldn't wreck your net worth — get covered!`
         });
       }
 
       if (moves.length === 0) {
         moves.push({
-          tag: 'ON TRACK',
+          tag: '✨ MAIN CHARACTER',
           color: 'var(--green)',
-          title: `Money Discipline Paying Off ✨`,
-          action: `Emergency runway, 50/30/20 split, and cashflow pace are all healthy. Keep automating your monthly surplus!`
+          title: `Slaying the Money Game 🔥`,
+          action: `Runway, 50/30/20 split & daily pace are all elite. Keep stacking & let compounding cook!`
         });
       }
       return moves;
@@ -1891,12 +1898,12 @@
       const moves = computeSmartMoves(d);
       document.getElementById('coachCount').textContent = `${moves.length} move${moves.length > 1 ? 's' : ''}`;
       const renderMove = (m) => `
-        <div class="tx-item" style="flex-direction:column; align-items:flex-start; gap:4px;">
-          <div class="row" style="width:100%;">
-            <strong style="font-size:12.5px; color:var(--text);">${m.title}</strong>
-            <span class="pill" style="padding:2px 7px; font-size:9.5px; background:rgba(255,255,255,0.06); color:${m.color}; border-color:${m.color};">${m.tag}</span>
+        <div class="tx-item" style="flex-direction:column; align-items:flex-start; gap:6px; border-left:3px solid ${m.color}; background:rgba(255,255,255,0.035); border-radius:14px; padding:11px 13px; margin-bottom:6px;">
+          <div class="row" style="width:100%; align-items:center; gap:8px;">
+            <strong style="font-size:13.5px; color:var(--text); letter-spacing:-0.01em;">${m.title}</strong>
+            <span class="pill" style="padding:2px 8px; font-size:9.5px; font-weight:800; background:rgba(255,255,255,0.06); color:${m.color}; border-color:${m.color}; white-space:nowrap;">${m.tag}</span>
           </div>
-          <span class="sub">${m.action}</span>
+          <span class="sub" style="font-size:12px; line-height:1.45;">${m.action}</span>
         </div>`;
       document.getElementById('coachList').innerHTML = renderMove(moves[0]);
       const cMoreWrap = document.getElementById('coachMoreWrap');
@@ -1938,7 +1945,7 @@
       document.getElementById('spentLabel').textContent = 'Spent today ' + inr(spentToday);
       document.getElementById('poolLabel').textContent = 'of ' + inr(dailyStart) + '/day';
       document.getElementById('heroSpent').textContent = inr(d.spentThisMonth);
-      document.getElementById('heroLeft').textContent = inr(Math.max(0, d.remainingBudget || 0));
+      document.getElementById('heroLeft').textContent = inr(d.remainingBudget || 0);
       const bar = document.getElementById('spendBar');
       bar.style.width = mood.usedPct + '%';
       bar.style.background = mood.barBg;
@@ -2647,7 +2654,7 @@
       }
       if (OB_STEP === 3) {
         const d = saveOnboardingToDb();
-        document.getElementById('obDailyResult').textContent = inr(d.dailySafeSpend || 0) + '/day';
+        document.getElementById('obDailyResult').textContent = inr(d.safeToSpendToday || 0) + '/day';
         document.getElementById('obDailySub').textContent = d.liquidityCapped
           ? 'Capped by current liquid cash above your bank buffer'
           : 'Safe to spend daily after EMIs, SIPs, RDs & bills';
