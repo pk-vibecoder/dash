@@ -379,6 +379,7 @@
         <button class="btn-ghost" style="flex:1; font-size:11px;" onclick="document.getElementById('backupFile').click()">⬆️ Restore Excel / CSV</button>
         <input id="backupFile" type="file" accept=".csv,text/csv,application/json" class="hidden" onchange="importLocalBackup(this)" />
       </div>
+      <button id="backToSheetBtn" class="btn hidden" style="width:100%; margin-top:10px;" onclick="switchBackToSheet()">☁️ Back to My Original Sheet</button>
     </div>
 
     <div id="skeleton">
@@ -794,7 +795,16 @@
         const pEl = document.getElementById('apiPinInput');
         if (uEl) uEl.value = getApiUrl();
         if (pEl) pEl.value = getApiPin();
+        const bBtn = document.getElementById('backToSheetBtn');
+        if (bBtn) bBtn.classList.toggle('hidden', !(getApiUrl() && getMode() === 'local'));
       }
+    }
+    function switchBackToSheet() {
+      localStorage.setItem('DASH_MODE', 'sheet');
+      STATE = null;
+      toggleApiSetup(false);
+      showToast('Switched back to your Sheet ☁️');
+      refreshAll(false);
     }
     function getMode() {
       if (getApiUrl() && localStorage.getItem('DASH_MODE') !== 'local') return 'sheet';
