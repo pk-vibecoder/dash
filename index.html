@@ -1912,6 +1912,22 @@
         </div>
       </div>
 
+      <div class="card hidden" id="savingsNudgeCard" style="border-left:4px solid var(--lilac); padding:13px 14px;">
+        <div class="row" style="justify-content:space-between; align-items:flex-start; gap:10px;">
+          <div style="flex:1; min-width:0;">
+            <div id="nudgeTitle" style="font-size:13.5px; font-weight:800; color:var(--text);">✈️ Saving for your next trip?</div>
+            <div id="nudgeSub" class="sub" style="margin-top:3px;">Turn today's leftover into a goal — future you will love this.</div>
+          </div>
+          <div class="row" style="gap:4px;">
+            <button type="button" class="btn-ghost" style="padding:4px 8px; font-size:11px;" onclick="cycleSavingsNudge()" title="Another idea">↻</button>
+            <button type="button" class="btn-ghost" style="padding:4px 8px; font-size:11px;" onclick="dismissSavingsNudge()" title="Hide today">✕</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px; gap:8px;">
+          <button type="button" class="btn" id="nudgeActBtn" style="padding:8px 14px; font-size:12px; border-radius:12px;" onclick="actSavingsNudge()">🎯 Start This Goal</button>
+        </div>
+      </div>
+
       <div class="card cashflow-card">
         <div class="row" style="margin-bottom:4px;">
           <span class="label">50 / 30 / 20 Cashflow Vibe</span>
@@ -3653,6 +3669,7 @@
       }
       animateValue(document.getElementById('safeToday'), d.safeToSpendToday);
       updateStreakPill(d);
+      renderSavingsNudge(d);
 
       const circ = 238.76;
       const arc = document.getElementById('gaugeArc');
@@ -5310,6 +5327,70 @@
         }
       }, { passive: true });
       document.addEventListener('dblclick', (e) => handleDoubleTap(e.clientX, e.clientY, e.target));
+    }
+
+    // --- Smart Lifestyle Savings Nudges (Trip, Phone, TV, Wishlist) ---
+    const NUDGE_IDEAS = [
+      { ico: '✈️', name: 'Next Trip Fund', target: 35000, title: '✈️ Planning your next trip?', sub: 'Even ₹300 saved today gets you closer to your next boarding pass.' },
+      { ico: '📱', name: 'New Phone Upgrade', target: 65000, title: '📱 Eyeing a new phone?', sub: 'Skip one random impulse order today and stack toward your upgrade.' },
+      { ico: '📺', name: 'New TV / Room Setup', target: 45000, title: '📺 Dream TV or room upgrade in mind?', sub: 'Start a mini-jar for it today — zero guilt when you buy it.' },
+      { ico: '👟', name: 'Wishlist Treat', target: 10000, title: '👟 Got something on your wishlist?', sub: 'Save today’s leftover and buy it debt-free.' },
+      { ico: '🛡️', name: 'Peace of Mind Fund', target: 100000, title: '🛡️ Building your freedom fund?', sub: 'Every green day buys you more freedom. Future-you says thanks!' }
+    ];
+    let _nudgeIdx = Math.floor(Math.random() * NUDGE_IDEAS.length);
+    let _activeNudgeGoalId = '';
+
+    function renderSavingsNudge(d) {
+      const card = document.getElementById('savingsNudgeCard');
+      if (!card) return;
+      const now = new Date();
+      const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      try { if (localStorage.getItem('DASH_NUDGE_DISMISSED_V1') === todayIso) { card.classList.add('hidden'); return; } } catch (_) {}
+      const goals = (d && d.goals) || [];
+      const btn = document.getElementById('nudgeActBtn');
+      if (goals.length > 0) {
+        const g = goals[_nudgeIdx % goals.length];
+        _activeNudgeGoalId = g.id;
+        document.getElementById('nudgeTitle').textContent = `🎯 ${g.name} is ${g.pct}% funded!`;
+        document.getElementById('nudgeSub').textContent = `Saved ${inr(g.saved)} of ${inr(g.target)} — drop ₹500 today to level up.`;
+        btn.textContent = '＋ Top Up ₹500';
+      } else {
+        _activeNudgeGoalId = '';
+        const idea = NUDGE_IDEAS[_nudgeIdx % NUDGE_IDEAS.length];
+        document.getElementById('nudgeTitle').textContent = idea.title;
+        document.getElementById('nudgeSub').textContent = idea.sub;
+        btn.textContent = `🎯 Start "${idea.name}"`;
+      }
+      card.classList.remove('hidden');
+    }
+
+    function cycleSavingsNudge() {
+      haptic(8);
+      _nudgeIdx++;
+      if (STATE) renderSavingsNudge(STATE);
+    }
+
+    function dismissSavingsNudge() {
+      const now = new Date();
+      const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      try { localStorage.setItem('DASH_NUDGE_DISMISSED_V1', todayIso); } catch (_) {}
+      document.getElementById('savingsNudgeCard').classList.add('hidden');
+    }
+
+    function actSavingsNudge() {
+      haptic(15);
+      if (_activeNudgeGoalId) {
+        topUpGoal(_activeNudgeGoalId, 500);
+        return;
+      }
+      const idea = NUDGE_IDEAS[_nudgeIdx % NUDGE_IDEAS.length];
+      const goalBtn = document.querySelector('.nav button[onclick*="goals"]');
+      switchTab('goals', goalBtn);
+      const gn = document.getElementById('gName');
+      const gt = document.getElementById('gTarget');
+      if (gn) { gn.value = idea.name; gn.focus(); }
+      if (gt) gt.value = idea.target;
+      showToast(`${idea.ico} Pre-filled "${idea.name}" — tap Add Goal!`);
     }
 
     // --- Addictive Daily Streak + "Can I Buy This?" Impulse Check ---
